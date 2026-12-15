@@ -1,0 +1,452 @@
+{
+  "label": "FINAL HOLDOUT: official fold 10, locked before model selection, scored once",
+  "n_instances": 87,
+  "chosen_config": {
+    "name": "rf_depth10_leaf4",
+    "label": "Random Forest (96 trees, max_depth=10, min_leaf=4)",
+    "params": {
+      "n_estimators": 96,
+      "max_depth": 10,
+      "min_samples_leaf": 4
+    }
+  },
+  "frozen_selection_sha256": "44eecccca7c57ce85969f65ada2aced77bcc574c8b7abd2328ad298077be8d63",
+  "split_manifest_sha256": "1eca0a66241a39445bf3998b756587fdf02d37156856c140f5cc04c1a4bc08bc",
+  "trained_on": "official folds 1-9 (789 instances); SBS selected on the same 789",
+  "sbs_solver": "qmaxsat0.21g2comp",
+  "seed": 42,
+  "policies": {
+    "sbs": {
+      "policy": "SBS = qmaxsat0.21g2comp (zero feature overhead)",
+      "n": 87,
+      "mean_par10": 7056.630804597698,
+      "solved": 58,
+      "solved_rate": 0.6666666666666666,
+      "median_time_solved": 2.425,
+      "median_time_solved_n": 58,
+      "overhead_total_seconds": 0.0
+    },
+    "selector": {
+      "policy": "Selector rf_depth10_leaf4 (pays feature cost)",
+      "n": 87,
+      "mean_par10": 5842.6305747126435,
+      "solved": 63,
+      "solved_rate": 0.7241379310344828,
+      "median_time_solved": 1.52,
+      "median_time_solved_n": 63,
+      "overhead_total_seconds": 26.120000000000008
+    },
+    "selector_solver_only": {
+      "policy": "Selector, solver time only (sensitivity)",
+      "n": 87,
+      "mean_par10": 5842.6006896551735,
+      "solved": 63,
+      "solved_rate": 0.7241379310344828,
+      "median_time_solved": 1.52,
+      "median_time_solved_n": 63,
+      "overhead_total_seconds": 0.0
+    },
+    "vbs": {
+      "policy": "VBS oracle (zero feature overhead)",
+      "n": 87,
+      "mean_par10": 5610.772183908047,
+      "solved": 64,
+      "solved_rate": 0.735632183908046,
+      "median_time_solved": 0.75,
+      "median_time_solved_n": 64,
+      "overhead_total_seconds": 0.0
+    }
+  },
+  "vs_sbs": {
+    "absolute_change_par10_selector_minus_sbs": -1214.000229885055,
+    "relative_reduction_pct": 17.203680672851437,
+    "formula": "100 * (PAR10_SBS - PAR10_selector) / PAR10_SBS; positive favours the selector",
+    "solved_difference": 5,
+    "gap_closed_to_vbs_pct": 83.96396525311694,
+    "paired": {
+      "n": 87,
+      "mean_diff": -1214.000229885058,
+      "a_cheaper": 23,
+      "a_costlier": 35,
+      "tied": 29,
+      "total_saved_by_a": 105793.91,
+      "total_lost_by_a": 175.89000000000007
+    },
+    "same_solver_as_sbs": {
+      "n": 35,
+      "total_cost_difference_seconds": 2.1800000000000344,
+      "note": "identical solver choice: the only difference is the feature extraction overhead"
+    },
+    "different_solver_than_sbs_paired": {
+      "n": 52,
+      "mean_diff": -2031.1576923076925,
+      "a_cheaper": 23,
+      "a_costlier": 9,
+      "tied": 20,
+      "total_saved_by_a": 105793.91,
+      "total_lost_by_a": 173.70999999999998
+    },
+    "bootstrap": {
+      "method": "percentile bootstrap over instances (paired)",
+      "resamples": 10000,
+      "seed": 42,
+      "nominal_coverage": 0.95,
+      "n_instances": 87,
+      "mean_diff_selector_minus_sbs": -1214.000229885058,
+      "mean_diff_ci": [
+        -2378.2016034482767,
+        -269.5307183908043
+      ],
+      "relative_reduction_pct": 17.203680672851437,
+      "relative_reduction_ci_pct": [
+        4.374080229618237,
+        31.920645637502858
+      ],
+      "caveat": "Approximate and conditional on this single split. Instances from the same benchmark family are correlated, so instance-level resampling understates uncertainty and the actual coverage is not guaranteed."
+    }
+  },
+  "vs_vbs": {
+    "mean_regret_par10": 231.85839080459664,
+    "paired": {
+      "n": 87,
+      "mean_diff": 231.85839080459772,
+      "a_cheaper": 0,
+      "a_costlier": 53,
+      "tied": 34,
+      "total_saved_by_a": -0.0,
+      "total_lost_by_a": 20171.68
+    }
+  },
+  "solver_only_vs_sbs": {
+    "relative_reduction_pct": 17.204104176054273,
+    "overhead_effect_on_par10": 0.029885057469982712
+  },
+  "failure_analysis": {
+    "all_solvers_failed_instances": 23,
+    "note_all_fail": "every policy pays the 21,000 penalty on these instances; they stay in every mean",
+    "selector_unsolved": 24,
+    "avoidable_selector_timeouts_vbs_solves": 1,
+    "avoidable_and_sbs_solved": 0,
+    "selector_solved_where_sbs_failed": 5,
+    "selector_failed_where_sbs_solved": 0,
+    "feature_overhead_pushed_a_success_past_cutoff": 0,
+    "fallbacks_to_sbs": 0,
+    "hypothetical_feature_costs_used": 0,
+    "avoidable_timeout_cases": [
+      {
+        "instance_id": "benchmarks/pms_industrial/bcp-msp/normalized-ii32d1.wcnf",
+        "family": "bcp-msp",
+        "selected": "qmaxsat0.21g2comp",
+        "selected_status": "timeout",
+        "selected_runtime": 2100.0,
+        "selector_cost": 21000.0,
+        "sbs": "qmaxsat0.21g2comp",
+        "sbs_cost": 21000.0,
+        "vbs": "akmaxsat",
+        "vbs_cost": 1186.05,
+        "difference_vs_sbs": 0.0
+      }
+    ],
+    "irreducible_par10_floor_from_all_fail_instances": 5551.724137931034,
+    "decomposition_of_mean_paired_difference": {
+      "selector_solved_where_sbs_failed": {
+        "n": 5,
+        "mean_par10_contribution": -1185.6832183908045
+      },
+      "all_other_instances": {
+        "n": 82,
+        "mean_par10_contribution": -28.317011494252867
+      },
+      "note": "contributions sum to the mean paired difference (selector - SBS); negative favours the selector"
+    },
+    "worst_losses_vs_sbs": [
+      {
+        "instance_id": "benchmarks/pms_crafted/frb/frb20-11-2.partial.wcnf",
+        "family": "frb",
+        "selected": "akmaxsat",
+        "selected_status": "ok",
+        "selected_runtime": 137.43,
+        "selector_cost": 137.44,
+        "sbs": "qmaxsat0.21g2comp",
+        "sbs_cost": 0.28,
+        "vbs": "qmaxsat0.21g2comp",
+        "vbs_cost": 0.28,
+        "difference_vs_sbs": 137.16
+      },
+      {
+        "instance_id": "benchmarks/pms_crafted/maxclicque/structured/hamming8-4.clq.wcnf",
+        "family": "maxclicque",
+        "selected": "akmaxsat",
+        "selected_status": "ok",
+        "selected_runtime": 18.07,
+        "selector_cost": 18.09,
+        "sbs": "qmaxsat0.21g2comp",
+        "sbs_cost": 0.62,
+        "vbs": "qmaxsat0.21comp",
+        "vbs_cost": 0.53,
+        "difference_vs_sbs": 17.47
+      },
+      {
+        "instance_id": "benchmarks/pms_industrial/bcp-syn/normalized-5xp1.b.wcnf",
+        "family": "bcp-syn",
+        "selected": "DSWPM1_924",
+        "selected_status": "ok",
+        "selected_runtime": 16.21,
+        "selector_cost": 16.21,
+        "sbs": "qmaxsat0.21g2comp",
+        "sbs_cost": 1.81,
+        "vbs": "qmaxsat0.21g2comp",
+        "vbs_cost": 1.81,
+        "difference_vs_sbs": 14.4
+      },
+      {
+        "instance_id": "benchmarks/pms_industrial/bcp-fir/normalized-f20c10b_028_area_delay.wcnf",
+        "family": "bcp-fir",
+        "selected": "DSWPM1_924",
+        "selected_status": "ok",
+        "selected_runtime": 6.03,
+        "selector_cost": 6.300000000000001,
+        "sbs": "qmaxsat0.21g2comp",
+        "sbs_cost": 3.31,
+        "vbs": "qmaxsat0.21g2comp",
+        "vbs_cost": 3.31,
+        "difference_vs_sbs": 2.9900000000000007
+      },
+      {
+        "instance_id": "benchmarks/pms_crafted/maxone/3sat/cnf3.150.550.009841.cnf.wcnf",
+        "family": "maxone",
+        "selected": "qmaxsat0.21comp",
+        "selected_status": "ok",
+        "selected_runtime": 3.42,
+        "selector_cost": 3.42,
+        "sbs": "qmaxsat0.21g2comp",
+        "sbs_cost": 2.47,
+        "vbs": "akmaxsat",
+        "vbs_cost": 1.75,
+        "difference_vs_sbs": 0.9499999999999997
+      }
+    ],
+    "largest_savings_vs_sbs": [
+      {
+        "instance_id": "benchmarks/pms_crafted/maxclicque/structured/san200_0.9_1.clq.wcnf",
+        "family": "maxclicque",
+        "selected": "akmaxsat_ls",
+        "selected_status": "ok",
+        "selected_runtime": 0.05,
+        "selector_cost": 0.05,
+        "sbs": "qmaxsat0.21g2comp",
+        "sbs_cost": 21000.0,
+        "vbs": "akmaxsat",
+        "vbs_cost": 0.05,
+        "difference_vs_sbs": -20999.95
+      },
+      {
+        "instance_id": "benchmarks/pms_crafted/maxclicque/structured/sanr200_0.7.clq.wcnf",
+        "family": "maxclicque",
+        "selected": "akmaxsat",
+        "selected_status": "ok",
+        "selected_runtime": 18.8,
+        "selector_cost": 18.810000000000002,
+        "sbs": "qmaxsat0.21g2comp",
+        "sbs_cost": 21000.0,
+        "vbs": "akmaxsat",
+        "vbs_cost": 18.8,
+        "difference_vs_sbs": -20981.19
+      },
+      {
+        "instance_id": "benchmarks/pms_industrial/bcp-msp/normalized-ii8a2.wcnf",
+        "family": "bcp-msp",
+        "selected": "akmaxsat",
+        "selected_status": "ok",
+        "selected_runtime": 91.53,
+        "selector_cost": 91.53,
+        "sbs": "qmaxsat0.21g2comp",
+        "sbs_cost": 21000.0,
+        "vbs": "akmaxsat_ls",
+        "vbs_cost": 90.86,
+        "difference_vs_sbs": -20908.47
+      },
+      {
+        "instance_id": "benchmarks/pms_industrial/bcp-syn/normalized-m100_100_10_10.r.wcnf",
+        "family": "bcp-syn",
+        "selected": "akmaxsat",
+        "selected_status": "ok",
+        "selected_runtime": 170.98,
+        "selector_cost": 170.98,
+        "sbs": "qmaxsat0.21g2comp",
+        "sbs_cost": 21000.0,
+        "vbs": "akmaxsat",
+        "vbs_cost": 170.98,
+        "difference_vs_sbs": -20829.02
+      },
+      {
+        "instance_id": "benchmarks/pms_crafted/min-enc/kbtree/kbtree9_7_3_5_90_1.wcsp.wcnf",
+        "family": "min-enc",
+        "selected": "akmaxsat",
+        "selected_status": "ok",
+        "selected_runtime": 1564.19,
+        "selector_cost": 1564.19,
+        "sbs": "qmaxsat0.21g2comp",
+        "sbs_cost": 21000.0,
+        "vbs": "akmaxsat_ls",
+        "vbs_cost": 1545.69,
+        "difference_vs_sbs": -19435.81
+      }
+    ]
+  },
+  "selection_counts": {
+    "solvable_instances": 64,
+    "no_solver_succeeds": 23,
+    "selector_chose_on_solvable": {
+      "DSWPM1_924": 2,
+      "akmaxsat": 11,
+      "akmaxsat_ls": 8,
+      "pwbo2.1": 3,
+      "qmaxsat0.21comp": 8,
+      "qmaxsat0.21g2comp": 32
+    },
+    "selector_chose_all_instances": {
+      "DSWPM1_924": 5,
+      "akmaxsat": 20,
+      "akmaxsat_ls": 9,
+      "pwbo2.1": 9,
+      "qmaxsat0.21comp": 9,
+      "qmaxsat0.21g2comp": 35
+    },
+    "oracle_unique_best": {
+      "DSWPM1_924": 5,
+      "akmaxsat": 6,
+      "akmaxsat_ls": 3,
+      "pwbo2.1": 0,
+      "qmaxsat0.21comp": 19,
+      "qmaxsat0.21g2comp": 19
+    },
+    "oracle_tied_best": {
+      "DSWPM1_924": 2,
+      "akmaxsat": 11,
+      "akmaxsat_ls": 11,
+      "pwbo2.1": 1,
+      "qmaxsat0.21comp": 4,
+      "qmaxsat0.21g2comp": 1
+    },
+    "note": "instances no solver solves are excluded from the oracle columns: every choice fails there"
+  },
+  "regression_diagnostics_holdout": {
+    "rmse": 5131.665915861693,
+    "mae": 2723.8777925710356,
+    "n": 87,
+    "note": "predicted vs recorded penalised cost; the target is censored"
+  },
+  "family_descriptive": {
+    "label": "DESCRIPTIVE ONLY: small groups, not used for selection, not an unseen-family test",
+    "rows": [
+      {
+        "family": "aes",
+        "n": 1,
+        "sbs_par10": 21000.0,
+        "selector_par10": 21000.0,
+        "vbs_par10": 21000.0,
+        "seen_in_development": true
+      },
+      {
+        "family": "bcp-fir",
+        "n": 4,
+        "sbs_par10": 0.9375,
+        "selector_par10": 1.6875,
+        "vbs_par10": 0.895,
+        "seen_in_development": true
+      },
+      {
+        "family": "bcp-hipp-yRa1",
+        "n": 8,
+        "sbs_par10": 2753.0699999999997,
+        "selector_par10": 2753.2175,
+        "vbs_par10": 2753.0699999999997,
+        "seen_in_development": true
+      },
+      {
+        "family": "bcp-msp",
+        "n": 7,
+        "sbs_par10": 18001.53,
+        "selector_par10": 15014.608571428573,
+        "vbs_par10": 12183.871428571429,
+        "seen_in_development": true
+      },
+      {
+        "family": "bcp-mtg",
+        "n": 4,
+        "sbs_par10": 0.057499999999999996,
+        "selector_par10": 0.1225,
+        "vbs_par10": 0.0375,
+        "seen_in_development": true
+      },
+      {
+        "family": "bcp-syn",
+        "n": 10,
+        "sbs_par10": 16800.188000000002,
+        "selector_par10": 14718.725,
+        "vbs_par10": 14717.279999999999,
+        "seen_in_development": true
+      },
+      {
+        "family": "frb",
+        "n": 4,
+        "sbs_par10": 5319.955,
+        "selector_par10": 5354.27,
+        "vbs_par10": 5319.9125,
+        "seen_in_development": true
+      },
+      {
+        "family": "maxclicque",
+        "n": 13,
+        "sbs_par10": 9698.179230769232,
+        "selector_par10": 6464.530769230769,
+        "vbs_par10": 6463.172307692308,
+        "seen_in_development": true
+      },
+      {
+        "family": "maxone",
+        "n": 15,
+        "sbs_par10": 66.73466666666666,
+        "selector_par10": 9.735999999999997,
+        "vbs_par10": 0.704,
+        "seen_in_development": true
+      },
+      {
+        "family": "min-enc",
+        "n": 7,
+        "sbs_par10": 18286.592857142856,
+        "selector_par10": 15265.872857142856,
+        "vbs_par10": 15263.23,
+        "seen_in_development": true
+      },
+      {
+        "family": "pbo-mqc",
+        "n": 12,
+        "sbs_par10": 43.33583333333334,
+        "selector_par10": 43.4025,
+        "vbs_par10": 41.18583333333333,
+        "seen_in_development": true
+      },
+      {
+        "family": "pbo-routing",
+        "n": 1,
+        "sbs_par10": 2.38,
+        "selector_par10": 2.4099999999999997,
+        "vbs_par10": 0.7,
+        "seen_in_development": true
+      },
+      {
+        "family": "pseudo",
+        "n": 1,
+        "sbs_par10": 0.02,
+        "selector_par10": 0.0,
+        "vbs_par10": 0.0,
+        "seen_in_development": true
+      }
+    ],
+    "holdout_instances_from_families_seen_in_development": 87
+  },
+  "fit_seconds": 0.2981123090000892,
+  "execution_mode": "full protocol"
+}

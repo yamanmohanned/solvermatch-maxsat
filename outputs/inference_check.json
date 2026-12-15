@@ -1,0 +1,16 @@
+{
+  "bundle": "selector_bundle.joblib",
+  "bundle_sha256": "3fedb1a2e090e18009c38141c96d6fd09e98248b9ea93d6720f6d69f2ee2a870",
+  "bundle_bytes": 784029,
+  "reload_reproduces_all_holdout_recommendations_and_costs": true,
+  "n_rows_compared": 87,
+  "inference_latency": {
+    "single_row_ms_median": 10.344168000074205,
+    "single_row_ms_p95": 12.592107050011236,
+    "single_row_calls": 200,
+    "batch_ms_median": 12.121766500058584,
+    "batch_rows": 87,
+    "note": "Measured on this machine (single worker). The replay of recorded runtimes excludes this latency; it is reported separately and is small next to the 0.00-21.92 s feature costs."
+  },
+  "schema_feature_count": 37
+}

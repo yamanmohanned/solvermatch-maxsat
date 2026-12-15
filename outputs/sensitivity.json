@@ -1,0 +1,149 @@
+{
+  "label": "SENSITIVITY CHECKS run after the primary result was frozen; they did not change it",
+  "primary_run": {
+    "libraries": {
+      "python": "3.13.18",
+      "numpy": "2.5.5",
+      "pandas": "3.1.2",
+      "sklearn": "1.10.0",
+      "scipy": "1.18.1",
+      "joblib": "1.6.0",
+      "threadpoolctl": "3.8.0",
+      "matplotlib": "3.11.2",
+      "yaml": "6.0.5"
+    },
+    "development_validation_par10": {
+      "rf_depth6_leaf8": 3231.54,
+      "rf_depth10_leaf4": 3204.1,
+      "hgb_leaves8_leaf20": 3210.06,
+      "hgb_leaves12_leaf12": 3260.29
+    },
+    "frozen_choice": "rf_depth10_leaf4",
+    "holdout": {
+      "label": "FINAL HOLDOUT under this library stack (a repeat of the protocol, not a new selection)",
+      "sbs_par10": 7056.630804597698,
+      "selector_par10": 5842.6305747126435,
+      "vbs_par10": 5610.772183908047,
+      "selector_solved": 63,
+      "sbs_solved": 58,
+      "relative_reduction_vs_sbs_pct": 17.203680672851437,
+      "bootstrap_relative_reduction_ci_pct": [
+        4.374080229618237,
+        31.920645637502858
+      ]
+    }
+  },
+  "development_seed_check": {
+    "label": "DEVELOPMENT ONLY (folds 1-9, out-of-fold); fold 10 not read",
+    "note": "histogram boosting is deterministic here, so only the forests change with the seed",
+    "runs": [
+      {
+        "seed": 1,
+        "chosen": "rf_depth6_leaf8",
+        "val_par10": {
+          "rf_depth6_leaf8": 3178.88,
+          "rf_depth10_leaf4": 3234.43,
+          "hgb_leaves8_leaf20": 3210.06,
+          "hgb_leaves12_leaf12": 3260.29
+        }
+      },
+      {
+        "seed": 2,
+        "chosen": "rf_depth10_leaf4",
+        "val_par10": {
+          "rf_depth6_leaf8": 3232.49,
+          "rf_depth10_leaf4": 3204.76,
+          "hgb_leaves8_leaf20": 3210.06,
+          "hgb_leaves12_leaf12": 3260.29
+        }
+      },
+      {
+        "seed": 3,
+        "chosen": "rf_depth10_leaf4",
+        "val_par10": {
+          "rf_depth6_leaf8": 3232.65,
+          "rf_depth10_leaf4": 3152.03,
+          "hgb_leaves8_leaf20": 3210.06,
+          "hgb_leaves12_leaf12": 3260.29
+        }
+      },
+      {
+        "seed": 4,
+        "chosen": "rf_depth10_leaf4",
+        "val_par10": {
+          "rf_depth6_leaf8": 3237.63,
+          "rf_depth10_leaf4": 3103.1,
+          "hgb_leaves8_leaf20": 3210.06,
+          "hgb_leaves12_leaf12": 3260.29
+        }
+      },
+      {
+        "seed": 5,
+        "chosen": "rf_depth10_leaf4",
+        "val_par10": {
+          "rf_depth6_leaf8": 3202.25,
+          "rf_depth10_leaf4": 3151.29,
+          "hgb_leaves8_leaf20": 3210.06,
+          "hgb_leaves12_leaf12": 3260.29
+        }
+      }
+    ],
+    "val_par10_range_over_seeds": {
+      "rf_depth6_leaf8": [
+        3178.88,
+        3237.63
+      ],
+      "rf_depth10_leaf4": [
+        3103.1,
+        3234.43
+      ],
+      "hgb_leaves8_leaf20": [
+        3210.06,
+        3210.06
+      ],
+      "hgb_leaves12_leaf12": [
+        3260.29,
+        3260.29
+      ]
+    },
+    "choices": {
+      "rf_depth6_leaf8": 1,
+      "rf_depth10_leaf4": 4,
+      "hgb_leaves8_leaf20": 0,
+      "hgb_leaves12_leaf12": 0
+    }
+  },
+  "older_library_stack_run": {
+    "libraries": {
+      "python": "3.13.18",
+      "numpy": "2.1.3",
+      "pandas": "2.2.3",
+      "sklearn": "1.6.1",
+      "scipy": "1.18.1",
+      "joblib": "1.6.0",
+      "threadpoolctl": "3.8.0",
+      "matplotlib": "3.9.4",
+      "yaml": "6.0.2"
+    },
+    "development_validation_par10": {
+      "rf_depth6_leaf8": 3231.52,
+      "rf_depth10_leaf4": 3204.1,
+      "hgb_leaves8_leaf20": 3186.37,
+      "hgb_leaves12_leaf12": 3214.81
+    },
+    "frozen_choice": "hgb_leaves8_leaf20",
+    "holdout": {
+      "label": "FINAL HOLDOUT under this library stack (a repeat of the protocol, not a new selection)",
+      "sbs_par10": 7056.630804597698,
+      "selector_par10": 6079.7478160919545,
+      "vbs_par10": 5610.772183908047,
+      "selector_solved": 62,
+      "sbs_solved": 58,
+      "relative_reduction_vs_sbs_pct": 13.843475952706248,
+      "bootstrap_relative_reduction_ci_pct": [
+        3.278220808644909,
+        27.44559261524808
+      ]
+    }
+  }
+}

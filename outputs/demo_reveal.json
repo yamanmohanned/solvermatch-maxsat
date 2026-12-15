@@ -1,0 +1,57 @@
+{
+  "instance_id": "benchmarks/pms_crafted/frb/frb20-11-2.partial.wcnf",
+  "family": "frb",
+  "recommended_solver": "akmaxsat",
+  "recommended_solved": true,
+  "recommended_cost_with_feature_overhead": 137.44,
+  "feature_cost_seconds": 0.01,
+  "best_observed_solver": "qmaxsat0.21g2comp",
+  "best_observed_cost": 0.28,
+  "any_solver_succeeded": true,
+  "observed": [
+    {
+      "solver": "DSWPM1_924",
+      "status": "timeout",
+      "runtime_seconds": 2100.0,
+      "recorded_par10_cost": 21000.0,
+      "predicted_par10": 19665.700328124996
+    },
+    {
+      "solver": "akmaxsat",
+      "status": "ok",
+      "runtime_seconds": 137.43,
+      "recorded_par10_cost": 137.43,
+      "predicted_par10": 923.0643705912142
+    },
+    {
+      "solver": "akmaxsat_ls",
+      "status": "ok",
+      "runtime_seconds": 136.91,
+      "recorded_par10_cost": 136.91,
+      "predicted_par10": 923.345340325473
+    },
+    {
+      "solver": "pwbo2.1",
+      "status": "ok",
+      "runtime_seconds": 3.19,
+      "recorded_par10_cost": 3.19,
+      "predicted_par10": 6057.81615880994
+    },
+    {
+      "solver": "qmaxsat0.21comp",
+      "status": "ok",
+      "runtime_seconds": 0.39,
+      "recorded_par10_cost": 0.39,
+      "predicted_par10": 3191.4143756821863
+    },
+    {
+      "solver": "qmaxsat0.21g2comp",
+      "status": "ok",
+      "runtime_seconds": 0.28,
+      "recorded_par10_cost": 0.28,
+      "predicted_par10": 4429.233644310839
+    }
+  ],
+  "verdict": "akmaxsat solved it in 137.43 s (+0.01 s feature extraction). The best observed solver was qmaxsat0.21g2comp at 0.28 s.",
+  "note": "Timeouts are censored: a timed-out run is scored with the 21,000 s penalty, not a measured time."
+}

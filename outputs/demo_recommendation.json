@@ -1,0 +1,82 @@
+{
+  "recommended_solver": "akmaxsat",
+  "used_fallback": false,
+  "fallback_reason": null,
+  "ranking": [
+    {
+      "rank": 1,
+      "solver": "akmaxsat",
+      "predicted_par10": 923.0643705912142
+    },
+    {
+      "rank": 2,
+      "solver": "akmaxsat_ls",
+      "predicted_par10": 923.345340325473
+    },
+    {
+      "rank": 3,
+      "solver": "qmaxsat0.21comp",
+      "predicted_par10": 3191.4143756821863
+    },
+    {
+      "rank": 4,
+      "solver": "qmaxsat0.21g2comp",
+      "predicted_par10": 4429.233644310839
+    },
+    {
+      "rank": 5,
+      "solver": "pwbo2.1",
+      "predicted_par10": 6057.81615880994
+    },
+    {
+      "rank": 6,
+      "solver": "DSWPM1_924",
+      "predicted_par10": 19665.700328124996
+    }
+  ],
+  "units": "predicted PAR10 = penalised seconds (cutoff 2100 s, failure penalty 21000)",
+  "n_missing_features": 0,
+  "model": "rf_depth10_leaf4",
+  "training_sbs": "qmaxsat0.21g2comp",
+  "instance_id": "benchmarks/pms_crafted/frb/frb20-11-2.partial.wcnf",
+  "features": {
+    "numVars": 220.0,
+    "numClauses": 5794.0,
+    "perc_soft": 0.03797,
+    "soft_mean": 1.0,
+    "soft_std": 0.0,
+    "soft_min": 1.0,
+    "soft_max": 1.0,
+    "var_clauses_ratio": 0.03797,
+    "vcg_var_mean": 0.00892,
+    "vcg_var_std": 0.18789,
+    "vcg_var_min": 0.00518,
+    "vcg_var_max": 0.01346,
+    "vcg_var_spread": 0.00828,
+    "vcg_cls_mean": 0.00892,
+    "vcg_cls_std": 0.09741,
+    "vcg_cls_min": 0.00455,
+    "vcg_cls_max": 0.00909,
+    "vcg_cls_spread": 0.00455,
+    "pnr_var_mean": 0.02009,
+    "pnr_var_std": 0.20184,
+    "pnr_var_min": 0.01282,
+    "pnr_var_max": 0.03333,
+    "pnr_var_spread": 0.02051,
+    "pnr_cls_mean": 0.03797,
+    "pnr_cls_std": 5.03304,
+    "pnr_cls_min": 0.0,
+    "pnr_cls_max": 1.0,
+    "pnr_cls_spread": 1.0,
+    "unary": 0.03797,
+    "binary": 1.0,
+    "trinary": 1.0,
+    "horn_mean": 0.00892,
+    "horn_std": 0.0,
+    "horn_min": 0.00518,
+    "horn_max": 0.01346,
+    "horn_spread": 0.00828,
+    "horn": 1.0
+  },
+  "label": "DEMO on the first held-out instance id in sorted order (fixed rule; outcomes not read)"
+}

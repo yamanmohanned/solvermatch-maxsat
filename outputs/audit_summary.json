@@ -1,0 +1,408 @@
+{
+  "scenario": "MAXSAT12-PMS",
+  "source": {
+    "pinned_revision": "551b22beef8df17de59286b4822ef720e0aa4d6f",
+    "tree_url": "https://github.com/coseal/aslib_data/tree/551b22beef8df17de59286b4822ef720e0aa4d6f/MAXSAT12-PMS",
+    "raw_base": "https://raw.githubusercontent.com/coseal/aslib_data/551b22beef8df17de59286b4822ef720e0aa4d6f/MAXSAT12-PMS/",
+    "paper": "https://arxiv.org/abs/1506.02465"
+  },
+  "files": {
+    "description.txt": {
+      "path": "data_cache/MAXSAT12-PMS/551b22beef8d/description.txt",
+      "bytes": 1882,
+      "sha256": "181c7fd09cb4b23a82f4a2530e98362f4257a91b90c5fb5cb009b7506a89fc49",
+      "matches_pinned_revision": true,
+      "origin": "download",
+      "seconds": 0.2648
+    },
+    "feature_values.arff": {
+      "path": "data_cache/MAXSAT12-PMS/551b22beef8d/feature_values.arff",
+      "bytes": 256768,
+      "sha256": "468b19e0f2a9f8c5cba38120ba9c3b925cd81a91b67269bd0fb46804cccd5707",
+      "matches_pinned_revision": true,
+      "origin": "download",
+      "seconds": 0.4016
+    },
+    "algorithm_runs.arff": {
+      "path": "data_cache/MAXSAT12-PMS/551b22beef8d/algorithm_runs.arff",
+      "bytes": 465575,
+      "sha256": "ed58902832d3a6cd113afac9cc56ca94363c73508001eb788eb4f915e0b7c6f5",
+      "matches_pinned_revision": true,
+      "origin": "download",
+      "seconds": 0.2019
+    },
+    "feature_runstatus.arff": {
+      "path": "data_cache/MAXSAT12-PMS/551b22beef8d/feature_runstatus.arff",
+      "bytes": 60516,
+      "sha256": "82c198f16fb76ac6b05650ca193cd6658bb6ae0a6f442b3b27f9f5d4f71be5e3",
+      "matches_pinned_revision": true,
+      "origin": "download",
+      "seconds": 0.1411
+    },
+    "feature_costs.arff": {
+      "path": "data_cache/MAXSAT12-PMS/551b22beef8d/feature_costs.arff",
+      "bytes": 61393,
+      "sha256": "28f5469c145296149746db2862d8ded35253e1b909245d3a7792c820954b652a",
+      "matches_pinned_revision": true,
+      "origin": "download",
+      "seconds": 0.1608
+    },
+    "cv.arff": {
+      "path": "data_cache/MAXSAT12-PMS/551b22beef8d/cv.arff",
+      "bytes": 59656,
+      "sha256": "9057f3cd13119df122a610afa26005465e6c0e7ee480f01e74926ca857e3cf8c",
+      "matches_pinned_revision": true,
+      "origin": "download",
+      "seconds": 0.1516
+    }
+  },
+  "snapshot_observed": {
+    "n_instances": 876,
+    "n_features": 37,
+    "n_solvers": 6,
+    "n_runs": 5256,
+    "n_ok_runs": 3091,
+    "n_unsuccessful_runs": 2165,
+    "n_all_fail_instances": 129,
+    "n_repetitions": 1,
+    "n_folds": 10,
+    "cutoff_seconds": 2100.0
+  },
+  "snapshot_expected": {
+    "n_instances": 876,
+    "n_features": 37,
+    "n_solvers": 6,
+    "n_runs": 5256,
+    "n_ok_runs": 3091,
+    "n_unsuccessful_runs": 2165,
+    "n_all_fail_instances": 129,
+    "n_repetitions": 1,
+    "n_folds": 10,
+    "cutoff_seconds": 2100.0
+  },
+  "snapshot_differences": {},
+  "status_counts": {
+    "ok": 3091,
+    "timeout": 2165
+  },
+  "per_solver_ok_runs_all_instances": {
+    "DSWPM1_924": 408,
+    "akmaxsat": 375,
+    "akmaxsat_ls": 375,
+    "pwbo2.1": 595,
+    "qmaxsat0.21comp": 664,
+    "qmaxsat0.21g2comp": 674
+  },
+  "feature_allowlist": [
+    "numVars",
+    "numClauses",
+    "perc_soft",
+    "soft_mean",
+    "soft_std",
+    "soft_min",
+    "soft_max",
+    "var_clauses_ratio",
+    "vcg_var_mean",
+    "vcg_var_std",
+    "vcg_var_min",
+    "vcg_var_max",
+    "vcg_var_spread",
+    "vcg_cls_mean",
+    "vcg_cls_std",
+    "vcg_cls_min",
+    "vcg_cls_max",
+    "vcg_cls_spread",
+    "pnr_var_mean",
+    "pnr_var_std",
+    "pnr_var_min",
+    "pnr_var_max",
+    "pnr_var_spread",
+    "pnr_cls_mean",
+    "pnr_cls_std",
+    "pnr_cls_min",
+    "pnr_cls_max",
+    "pnr_cls_spread",
+    "unary",
+    "binary",
+    "trinary",
+    "horn_mean",
+    "horn_std",
+    "horn_min",
+    "horn_max",
+    "horn_spread",
+    "horn"
+  ],
+  "feature_steps": [
+    "group_basics"
+  ],
+  "features_cutoff_time": 500,
+  "feature_missing_cells": 0,
+  "feature_infinite_cells": 0,
+  "feature_cost_missing_instances": 0,
+  "feature_cost_summary_seconds": {
+    "count": 876.0,
+    "mean": 0.15130136986301373,
+    "std": 0.9080223511650274,
+    "min": 0.0,
+    "25%": 0.0,
+    "50%": 0.02,
+    "75%": 0.05,
+    "max": 21.92
+  },
+  "max_ok_runtime_seconds": 2094.69,
+  "ok_runs_where_runtime_plus_feature_cost_exceeds_cutoff": 0,
+  "fold_sizes": {
+    "1": 87,
+    "2": 88,
+    "3": 88,
+    "4": 87,
+    "5": 88,
+    "6": 88,
+    "7": 88,
+    "8": 88,
+    "9": 87,
+    "10": 87
+  },
+  "families": {
+    "pbo-mqc": 168,
+    "maxclicque": 158,
+    "maxone": 140,
+    "bcp-syn": 74,
+    "bcp-msp": 64,
+    "bcp-fir": 59,
+    "bcp-hipp-yRa1": 55,
+    "min-enc": 42,
+    "bcp-mtg": 40,
+    "frb": 25,
+    "pbo-routing": 15,
+    "protein_ins": 12,
+    "aes": 7,
+    "haplotype-assembly": 6,
+    "pseudo": 4,
+    "circuit-trace-compaction": 4,
+    "job-shop": 3
+  },
+  "solver_order_for_ties": [
+    "DSWPM1_924",
+    "akmaxsat",
+    "akmaxsat_ls",
+    "pwbo2.1",
+    "qmaxsat0.21comp",
+    "qmaxsat0.21g2comp"
+  ],
+  "checks": [
+    {
+      "name": "cutoff parsed from description.txt",
+      "passed": true,
+      "severity": "error",
+      "detail": "2100.0 s"
+    },
+    {
+      "name": "default feature steps present",
+      "passed": true,
+      "severity": "error",
+      "detail": "['group_basics']"
+    },
+    {
+      "name": "feature allowlist has no duplicates",
+      "passed": true,
+      "severity": "error",
+      "detail": "37"
+    },
+    {
+      "name": "allowlist equals features_deterministic",
+      "passed": true,
+      "severity": "error",
+      "detail": "37 provided vs 37 deterministic"
+    },
+    {
+      "name": "all solvers deterministic",
+      "passed": true,
+      "severity": "error",
+      "detail": ""
+    },
+    {
+      "name": "feature_values header = ids + allowlist (any order)",
+      "passed": true,
+      "severity": "error",
+      "detail": "37 feature columns"
+    },
+    {
+      "name": "runs header",
+      "passed": true,
+      "severity": "error",
+      "detail": "['instance_id', 'repetition', 'algorithm', 'runtime', 'runstatus']"
+    },
+    {
+      "name": "feature_runstatus header",
+      "passed": true,
+      "severity": "error",
+      "detail": "['instance_id', 'repetition', 'group_basics']"
+    },
+    {
+      "name": "feature_costs header",
+      "passed": true,
+      "severity": "error",
+      "detail": "['instance_id', 'repetition', 'group_basics']"
+    },
+    {
+      "name": "cv header",
+      "passed": true,
+      "severity": "error",
+      "detail": "['instance_id', 'repetition', 'fold']"
+    },
+    {
+      "name": "feature_values: no missing ids/repetition",
+      "passed": true,
+      "severity": "error",
+      "detail": ""
+    },
+    {
+      "name": "feature_values: unique (instance_id, repetition)",
+      "passed": true,
+      "severity": "error",
+      "detail": ""
+    },
+    {
+      "name": "feature_runstatus: no missing ids/repetition",
+      "passed": true,
+      "severity": "error",
+      "detail": ""
+    },
+    {
+      "name": "feature_runstatus: unique (instance_id, repetition)",
+      "passed": true,
+      "severity": "error",
+      "detail": ""
+    },
+    {
+      "name": "feature_costs: no missing ids/repetition",
+      "passed": true,
+      "severity": "error",
+      "detail": ""
+    },
+    {
+      "name": "feature_costs: unique (instance_id, repetition)",
+      "passed": true,
+      "severity": "error",
+      "detail": ""
+    },
+    {
+      "name": "cv: no missing ids/repetition",
+      "passed": true,
+      "severity": "error",
+      "detail": ""
+    },
+    {
+      "name": "cv: unique (instance_id, repetition)",
+      "passed": true,
+      "severity": "error",
+      "detail": ""
+    },
+    {
+      "name": "runs: no missing ids/repetition/algorithm",
+      "passed": true,
+      "severity": "error",
+      "detail": ""
+    },
+    {
+      "name": "runs: unique (instance_id, repetition, algorithm)",
+      "passed": true,
+      "severity": "error",
+      "detail": ""
+    },
+    {
+      "name": "single repetition",
+      "passed": true,
+      "severity": "error",
+      "detail": "[1.0]"
+    },
+    {
+      "name": "identical instance sets across all five tables",
+      "passed": true,
+      "severity": "error",
+      "detail": "{'runs': 876, 'status': 876, 'costs': 876, 'cv': 876}"
+    },
+    {
+      "name": "one fold per instance",
+      "passed": true,
+      "severity": "error",
+      "detail": ""
+    },
+    {
+      "name": "folds are integers in 1..max",
+      "passed": true,
+      "severity": "error",
+      "detail": "[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]"
+    },
+    {
+      "name": "solver set equals metainfo_algorithms",
+      "passed": true,
+      "severity": "error",
+      "detail": "['DSWPM1_924', 'akmaxsat', 'akmaxsat_ls', 'pwbo2.1', 'qmaxsat0.21comp', 'qmaxsat0.21g2comp']"
+    },
+    {
+      "name": "complete instance x solver coverage",
+      "passed": true,
+      "severity": "error",
+      "detail": "5256 runs vs 876 x 6"
+    },
+    {
+      "name": "no missing runtime or status (never converted into a timeout)",
+      "passed": true,
+      "severity": "error",
+      "detail": "0 missing runtimes, 0 missing statuses"
+    },
+    {
+      "name": "finite non-negative runtimes for ok runs",
+      "passed": true,
+      "severity": "error",
+      "detail": ""
+    },
+    {
+      "name": "ok runs finish within the cutoff",
+      "passed": true,
+      "severity": "warning",
+      "detail": "0 over cutoff (treated as failures)"
+    },
+    {
+      "name": "non-ok runs record runtime == cutoff (censoring)",
+      "passed": true,
+      "severity": "warning",
+      "detail": "0 differ"
+    },
+    {
+      "name": "feature missingness recorded",
+      "passed": true,
+      "severity": "error",
+      "detail": "0 missing/non-finite cells (0 infinite); 0 rows below the 50% usable threshold"
+    },
+    {
+      "name": "feature extraction succeeded for every instance",
+      "passed": true,
+      "severity": "warning",
+      "detail": "0 not ok"
+    },
+    {
+      "name": "observed feature costs are finite and non-negative",
+      "passed": true,
+      "severity": "error",
+      "detail": "0 missing"
+    },
+    {
+      "name": "joined tables keep exactly one row per instance",
+      "passed": true,
+      "severity": "error",
+      "detail": "876"
+    },
+    {
+      "name": "matches the documented snapshot (876 / 37 / 6 / 5256 / 3091 / 2165 / 129)",
+      "passed": true,
+      "severity": "error",
+      "detail": "all ten snapshot counts equal"
+    }
+  ],
+  "all_hard_checks_passed": true,
+  "note": "Snapshot audit uses aggregate counts over all 876 instances to verify the pinned data. No fold-10 outcome is used for exploration, SBS choice or model selection.",
+  "fetch_seconds_total": 1.3218
+}
