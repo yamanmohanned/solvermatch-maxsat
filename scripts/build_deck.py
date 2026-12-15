@@ -545,7 +545,7 @@ def build() -> None:
              [[("Why no holdout change: ", True), (f"the development gain is about {solved_gain:.1f} solved instances in {nd}, i.e. roughly {solved_gain / nd * n:.1f} in an {n}-instance fold, "
                                                   "so fold 10 could not have shown it.", False)],
               [("Caveats: ", True), ("ten candidates were compared on the same folds (winner's curse) and fold 10 had already been scored once, so this is exploratory; the protocol result stays the headline.", False)],
-              [("GPU: ", True), (f"no benefit is claimed. XGBoost (the only GPU-capable family) did not beat the CPU winner on development, and its cuda path was never run on GPU hardware here; "
+              [("GPU: ", True), ("no benefit is claimed. XGBoost (the only GPU-capable family) did not beat the CPU winner on development, and its cuda path was never run on GPU hardware here; "
                                  "XGBoost silently falls back to CPU without a GPU, so the code checks the device actually used.", False)]],
              size=13, space_after=4)
     notes(s, "This slide is an opt-in extension added after the protocol result existed, so it is labelled post-hoc. "
