@@ -390,9 +390,10 @@ reproduced identical metrics and a byte-identical `frozen_selection.json`.
 | `solvermatch.py` | Single module: ARFF parsing, audit, split, scoring, models, bundle, figures, CLI (`run`, `audit`, `extend`, `recommend`, `reveal`) |
 | `Algorithm_Selection_MAXSAT_Colab.ipynb` | Executed Colab notebook (writes the module in 14 annotated section cells; outputs kept) |
 | `Algorithm_Selection_MAXSAT.pptx` | Presentation with speaker notes (built from `outputs/`) |
+| `REPORT.md`, `SolverMatch_Report.docx`, `SolverMatch_Report.pdf` | The detailed technical report (Markdown source, Word and PDF), generated from `outputs/` by `scripts/build_report.py` and `scripts/export_report.py` |
 | `requirements.txt`, `requirements-dev.txt`, `requirements-lock.txt`, `requirements-gpu.txt` | Minimal, development, exact pinned, and optional XGBoost dependencies |
 | `tests/test_solvermatch.py` | Unit and real-data tests |
-| `scripts/` | `verify_outputs.py` (independent recomputation), `build_notebook.py`, `execute_notebook.py`, `build_readme.py`, `build_deck.py`, `record_tests.py`, `summarize_sensitivity.py` |
+| `scripts/` | `verify_outputs.py` (independent recomputation), `build_notebook.py`, `execute_notebook.py`, `build_readme.py`, `build_report.py`, `export_report.py`, `build_deck.py`, `record_tests.py`, `summarize_sensitivity.py` |
 | `outputs/audit_summary.json`, `split_manifest.csv/.json` | Data audit and the frozen split |
 | `outputs/eda_development.json`, `feature_summary_development.csv` | Development-only exploration |
 | `outputs/development_candidates.csv`, `development_oof_decisions.csv`, `development_metrics.json` | Development results (selection evidence) |
