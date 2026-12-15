@@ -1,0 +1,12 @@
+# Exact library versions used for the numbers reported in README.md / the deck (see outputs/run_metadata.json).
+# Python 3.13.18 on Linux. Install with: pip install -r requirements-lock.txt
+# Other versions run the code (tested on pandas 2.2.3 / scikit-learn 1.6.1) but histogram gradient boosting
+# changed between scikit-learn releases, so exact numbers - and the frozen choice - can differ (outputs/sensitivity.json).
+numpy==2.5.5
+pandas==3.1.2
+scikit-learn==1.10.0
+scipy==1.18.1
+joblib==1.6.0
+threadpoolctl==3.8.0
+matplotlib==3.11.2
+pyyaml==6.0.5

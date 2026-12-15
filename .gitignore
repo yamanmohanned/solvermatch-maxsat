@@ -1,0 +1,13 @@
+# downloaded benchmark data (cache; re-fetched from the pinned revision)
+data_cache/
+# python
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+.venv/
+venv*/
+# scratch from isolated notebook/CLI checks
+solvermatch_work/
+_solvermatch_src/
+build/

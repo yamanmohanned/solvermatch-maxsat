@@ -1,0 +1,7 @@
+-r requirements.txt
+# Tests, notebook build/execution and the PowerPoint deck (not needed to train or run inference).
+pytest>=7.4
+nbformat>=5.9
+nbclient>=0.10
+ipykernel>=6.25
+python-pptx>=0.6.23
