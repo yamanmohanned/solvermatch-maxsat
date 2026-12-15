@@ -1,0 +1,313 @@
+{
+  "status": "EXTENDED SELECTION, chosen on folds 1-9 only. Fold 10 had already been scored once with the primary frozen model, so any fold-10 number for this selection is a post-hoc second look.",
+  "selection_rule": "lowest MEAN over seeds of the pooled out-of-fold, feature-cost-aware mean PAR10 on folds 1-9; exact ties (6 decimals) go to the earlier candidate",
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "chosen": {
+    "name": "et_depth14_leaf2_t300",
+    "family": "et",
+    "params": {
+      "n_estimators": 300,
+      "max_depth": 14,
+      "min_samples_leaf": 2
+    },
+    "order": 6,
+    "label": "Extra Trees (300 trees, max_depth=14, min_leaf=2)"
+  },
+  "ranking": [
+    {
+      "rank": 1,
+      "candidate": "et_depth14_leaf2_t300",
+      "family": "et",
+      "val_par10": 3023.291411068864,
+      "val_par10_min_over_seeds": 3014.10680608365,
+      "val_par10_max_over_seeds": 3040.9351204055774,
+      "val_solved_mean": 676.6666666666666,
+      "train_par10": 2856.219514152936,
+      "gap_val_minus_train": 167.0718969159278,
+      "fit_seconds_total": 2.3972700700010137
+    },
+    {
+      "rank": 2,
+      "candidate": "hurdle_rf_depth10_leaf4",
+      "family": "hurdle",
+      "val_par10": 3067.4534178284753,
+      "val_par10_min_over_seeds": 3040.608770595691,
+      "val_par10_max_over_seeds": 3093.178238276299,
+      "val_solved_mean": 675.0,
+      "train_par10": 2889.9236713139,
+      "gap_val_minus_train": 177.52974651457544,
+      "fit_seconds_total": 11.821046504999686
+    },
+    {
+      "rank": 3,
+      "candidate": "rf_depth14_leaf2_mf05_t300",
+      "family": "rf",
+      "val_par10": 3102.241343472751,
+      "val_par10_min_over_seeds": 3091.9297338403044,
+      "val_par10_max_over_seeds": 3120.4099366286446,
+      "val_solved_mean": 673.6666666666666,
+      "train_par10": 2863.9133016476553,
+      "gap_val_minus_train": 238.32804182509548,
+      "fit_seconds_total": 3.4619644330000483
+    },
+    {
+      "rank": 4,
+      "candidate": "ens_rf10_t300_hgb8_leaf20",
+      "family": "ens",
+      "val_par10": 3152.1767089142377,
+      "val_par10_min_over_seeds": 3151.8975411913816,
+      "val_par10_max_over_seeds": 3152.681495564005,
+      "val_solved_mean": 672.0,
+      "train_par10": 2885.6205703422056,
+      "gap_val_minus_train": 266.55613857203224,
+      "fit_seconds_total": 6.966577605000566
+    },
+    {
+      "rank": 5,
+      "candidate": "hgb_leaves8_leaf20_lr05",
+      "family": "hgb",
+      "val_par10": 3160.501406844107,
+      "val_par10_min_over_seeds": 3160.501406844107,
+      "val_par10_max_over_seeds": 3160.501406844107,
+      "val_solved_mean": 672.0,
+      "train_par10": 2881.14232572877,
+      "gap_val_minus_train": 279.35908111533627,
+      "fit_seconds_total": 1.701157176000379
+    },
+    {
+      "rank": 6,
+      "candidate": "xgb_depth4_lr05_cpu",
+      "family": "xgb",
+      "val_par10": 3184.076987748204,
+      "val_par10_min_over_seeds": 3156.22082382763,
+      "val_par10_max_over_seeds": 3238.1445373891,
+      "val_solved_mean": 671.0,
+      "train_par10": 2865.63692226447,
+      "gap_val_minus_train": 318.4400654837344,
+      "fit_seconds_total": 6.189444436000031
+    },
+    {
+      "rank": 7,
+      "candidate": "rf_depth10_leaf4",
+      "family": "rf",
+      "val_par10": 3195.5464892268697,
+      "val_par10_min_over_seeds": 3178.830392902408,
+      "val_par10_max_over_seeds": 3204.1012420785805,
+      "val_solved_mean": 670.3333333333334,
+      "train_par10": 2923.8222179974655,
+      "gap_val_minus_train": 271.72427122940417,
+      "fit_seconds_total": 1.4948334299997441
+    },
+    {
+      "rank": 8,
+      "candidate": "rf_depth10_leaf4_t300",
+      "family": "rf",
+      "val_par10": 3205.227207435573,
+      "val_par10_min_over_seeds": 3179.796400506971,
+      "val_par10_max_over_seeds": 3230.501584283904,
+      "val_solved_mean": 670.0,
+      "train_par10": 2914.553912125053,
+      "gap_val_minus_train": 290.67329531051973,
+      "fit_seconds_total": 4.450050269998883
+    },
+    {
+      "rank": 9,
+      "candidate": "hgb_leaves8_leaf20",
+      "family": "hgb",
+      "val_par10": 3210.0587452471477,
+      "val_par10_min_over_seeds": 3210.0587452471477,
+      "val_par10_max_over_seeds": 3210.0587452471477,
+      "val_solved_mean": 670.0,
+      "train_par10": 2879.7906337135614,
+      "gap_val_minus_train": 330.2681115335863,
+      "fit_seconds_total": 0.990963230000034
+    },
+    {
+      "rank": 10,
+      "candidate": "xgb_depth6_lr03_cpu",
+      "family": "xgb",
+      "val_par10": 3210.855166877905,
+      "val_par10_min_over_seeds": 3185.2791508238274,
+      "val_par10_max_over_seeds": 3237.466818757922,
+      "val_solved_mean": 670.0,
+      "train_par10": 2863.5093536121676,
+      "gap_val_minus_train": 347.34581326573726,
+      "fit_seconds_total": 17.77485771799911
+    },
+    {
+      "rank": 11,
+      "candidate": "rf_depth6_leaf8",
+      "family": "rf",
+      "val_par10": 3259.507714406422,
+      "val_par10_min_over_seeds": 3207.5408365019016,
+      "val_par10_max_over_seeds": 3339.446134347275,
+      "val_solved_mean": 668.0,
+      "train_par10": 2999.1592353189694,
+      "gap_val_minus_train": 260.3484790874525,
+      "fit_seconds_total": 1.3293979000000036
+    },
+    {
+      "rank": 12,
+      "candidate": "hgb_leaves12_leaf12",
+      "family": "hgb",
+      "val_par10": 3260.287224334601,
+      "val_par10_min_over_seeds": 3260.287224334601,
+      "val_par10_max_over_seeds": 3260.287224334601,
+      "val_solved_mean": 668.0,
+      "train_par10": 2872.544632446134,
+      "gap_val_minus_train": 387.7425918884669,
+      "fit_seconds_total": 1.2216687300001468
+    }
+  ],
+  "candidates_considered": [
+    {
+      "name": "rf_depth6_leaf8",
+      "family": "rf",
+      "params": {
+        "n_estimators": 96,
+        "max_depth": 6,
+        "min_samples_leaf": 8
+      }
+    },
+    {
+      "name": "rf_depth10_leaf4",
+      "family": "rf",
+      "params": {
+        "n_estimators": 96,
+        "max_depth": 10,
+        "min_samples_leaf": 4
+      }
+    },
+    {
+      "name": "hgb_leaves8_leaf20",
+      "family": "hgb",
+      "params": {
+        "max_iter": 65,
+        "learning_rate": 0.1,
+        "max_leaf_nodes": 8,
+        "min_samples_leaf": 20
+      }
+    },
+    {
+      "name": "hgb_leaves12_leaf12",
+      "family": "hgb",
+      "params": {
+        "max_iter": 65,
+        "learning_rate": 0.1,
+        "max_leaf_nodes": 12,
+        "min_samples_leaf": 12
+      }
+    },
+    {
+      "name": "rf_depth10_leaf4_t300",
+      "family": "rf",
+      "params": {
+        "n_estimators": 300,
+        "max_depth": 10,
+        "min_samples_leaf": 4
+      }
+    },
+    {
+      "name": "rf_depth14_leaf2_mf05_t300",
+      "family": "rf",
+      "params": {
+        "n_estimators": 300,
+        "max_depth": 14,
+        "min_samples_leaf": 2,
+        "max_features": 0.5
+      }
+    },
+    {
+      "name": "et_depth14_leaf2_t300",
+      "family": "et",
+      "params": {
+        "n_estimators": 300,
+        "max_depth": 14,
+        "min_samples_leaf": 2
+      }
+    },
+    {
+      "name": "hgb_leaves8_leaf20_lr05",
+      "family": "hgb",
+      "params": {
+        "max_iter": 130,
+        "learning_rate": 0.05,
+        "max_leaf_nodes": 8,
+        "min_samples_leaf": 20
+      }
+    },
+    {
+      "name": "ens_rf10_t300_hgb8_leaf20",
+      "family": "ens",
+      "params": {
+        "members": [
+          {
+            "family": "rf",
+            "params": {
+              "n_estimators": 300,
+              "max_depth": 10,
+              "min_samples_leaf": 4
+            }
+          },
+          {
+            "family": "hgb",
+            "params": {
+              "max_iter": 65,
+              "learning_rate": 0.1,
+              "max_leaf_nodes": 8,
+              "min_samples_leaf": 20
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "hurdle_rf_depth10_leaf4",
+      "family": "hurdle",
+      "params": {
+        "n_estimators": 150,
+        "max_depth": 10,
+        "min_samples_leaf": 4
+      }
+    },
+    {
+      "name": "xgb_depth4_lr05_cpu",
+      "family": "xgb",
+      "params": {
+        "n_estimators": 200,
+        "learning_rate": 0.05,
+        "max_depth": 4,
+        "device": "cpu"
+      }
+    },
+    {
+      "name": "xgb_depth6_lr03_cpu",
+      "family": "xgb",
+      "params": {
+        "n_estimators": 300,
+        "learning_rate": 0.03,
+        "max_depth": 6,
+        "device": "cpu"
+      }
+    }
+  ],
+  "primary_frozen_selection_sha256": "44eecccca7c57ce85969f65ada2aced77bcc574c8b7abd2328ad298077be8d63",
+  "primary_chosen": "rf_depth10_leaf4",
+  "decision_rules": {
+    "target": "raw PAR10 penalised cost per solver (hurdle model: P(solve) x runtime-if-solved + (1-P) x penalty)",
+    "prediction_bounds": [
+      0.0,
+      21000.0
+    ],
+    "decision": "argmin of predicted cost; ties -> lower training PAR10, then name",
+    "fallback": "training-selected SBS when fewer than 50% of the 37 features are finite or extraction failed"
+  },
+  "execution_mode": "full protocol",
+  "split_manifest_sha256": "1eca0a66241a39445bf3998b756587fdf02d37156856c140f5cc04c1a4bc08bc",
+  "holdout_fold": 10,
+  "holdout_opened_for_this_selection": false
+}

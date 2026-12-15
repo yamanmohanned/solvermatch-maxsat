@@ -13,7 +13,7 @@
       "sha256": "181c7fd09cb4b23a82f4a2530e98362f4257a91b90c5fb5cb009b7506a89fc49",
       "matches_pinned_revision": true,
       "origin": "download",
-      "seconds": 0.2648
+      "seconds": 0.395
     },
     "feature_values.arff": {
       "path": "data_cache/MAXSAT12-PMS/551b22beef8d/feature_values.arff",
@@ -21,7 +21,7 @@
       "sha256": "468b19e0f2a9f8c5cba38120ba9c3b925cd81a91b67269bd0fb46804cccd5707",
       "matches_pinned_revision": true,
       "origin": "download",
-      "seconds": 0.4016
+      "seconds": 0.5374
     },
     "algorithm_runs.arff": {
       "path": "data_cache/MAXSAT12-PMS/551b22beef8d/algorithm_runs.arff",
@@ -29,7 +29,7 @@
       "sha256": "ed58902832d3a6cd113afac9cc56ca94363c73508001eb788eb4f915e0b7c6f5",
       "matches_pinned_revision": true,
       "origin": "download",
-      "seconds": 0.2019
+      "seconds": 0.229
     },
     "feature_runstatus.arff": {
       "path": "data_cache/MAXSAT12-PMS/551b22beef8d/feature_runstatus.arff",
@@ -37,7 +37,7 @@
       "sha256": "82c198f16fb76ac6b05650ca193cd6658bb6ae0a6f442b3b27f9f5d4f71be5e3",
       "matches_pinned_revision": true,
       "origin": "download",
-      "seconds": 0.1411
+      "seconds": 0.199
     },
     "feature_costs.arff": {
       "path": "data_cache/MAXSAT12-PMS/551b22beef8d/feature_costs.arff",
@@ -45,7 +45,7 @@
       "sha256": "28f5469c145296149746db2862d8ded35253e1b909245d3a7792c820954b652a",
       "matches_pinned_revision": true,
       "origin": "download",
-      "seconds": 0.1608
+      "seconds": 0.1927
     },
     "cv.arff": {
       "path": "data_cache/MAXSAT12-PMS/551b22beef8d/cv.arff",
@@ -53,7 +53,7 @@
       "sha256": "9057f3cd13119df122a610afa26005465e6c0e7ee480f01e74926ca857e3cf8c",
       "matches_pinned_revision": true,
       "origin": "download",
-      "seconds": 0.1516
+      "seconds": 0.1819
     }
   },
   "snapshot_observed": {
@@ -404,5 +404,5 @@
   ],
   "all_hard_checks_passed": true,
   "note": "Snapshot audit uses aggregate counts over all 876 instances to verify the pinned data. No fold-10 outcome is used for exploration, SBS choice or model selection.",
-  "fetch_seconds_total": 1.3218
+  "fetch_seconds_total": 1.735
 }

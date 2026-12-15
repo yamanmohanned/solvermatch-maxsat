@@ -21,7 +21,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 REPORT = ROOT / "outputs" / "test_report.json"
-PACKAGES = ("numpy", "pandas", "scikit-learn", "scipy", "joblib", "matplotlib", "pytest")
+PACKAGES = ("numpy", "pandas", "scikit-learn", "scipy", "joblib", "matplotlib", "pytest", "xgboost", "xgboost-cpu")
 
 
 def main() -> int:

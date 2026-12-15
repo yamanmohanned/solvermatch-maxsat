@@ -1,6 +1,6 @@
 {
   "bundle_file": "selector_bundle.joblib",
-  "bundle_sha256": "3fedb1a2e090e18009c38141c96d6fd09e98248b9ea93d6720f6d69f2ee2a870",
+  "bundle_sha256": "20565c069c8c02b6662ea14b709bbb5c8d5c0408df2a4b661a27c224b3b208ad",
   "bundle_version": 1,
   "schema": {
     "feature_names": [
@@ -84,7 +84,7 @@
     "split_manifest_sha256": "1eca0a66241a39445bf3998b756587fdf02d37156856c140f5cc04c1a4bc08bc",
     "scenario": "MAXSAT12-PMS",
     "data_revision": "551b22beef8df17de59286b4822ef720e0aa4d6f",
-    "solvermatch_version": "1.0.0",
+    "solvermatch_version": "1.1.0",
     "trained_on_instances_sha256": "165cc4376b0085e67dd68564e2c6b5bbe846c4bbcc66164407595c640f163740",
     "execution_mode": "full protocol",
     "library_versions": {

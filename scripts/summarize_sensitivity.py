@@ -41,10 +41,29 @@ def summarize_run(run: Path) -> dict:
     }
 
 
+def summarize_extended(run: Path) -> dict:
+    """Development-only ranking of the opt-in extended search under another library stack (fold 10 not involved)."""
+    meta = json.loads((run / "extended" / "extended_run_metadata.json").read_text())
+    fz = json.loads((run / "extended" / "extended_frozen_selection.json").read_text())
+    cands = json.loads((run / "extended" / "extended_development_metrics.json").read_text())["candidates"]
+    prim = [c for c in cands if c["order"] < 4]
+    best_prim = min(prim, key=lambda c: (c["val_par10"], c["order"]))
+    return {
+        "label": "DEVELOPMENT ONLY (extended search, folds 1-9, mean over seeds) under this library stack; fold 10 not read",
+        "libraries": meta["environment"]["libraries"], "seeds": fz["seeds"],
+        "chosen": fz["chosen"]["name"],
+        "ranking": [{"candidate": r["candidate"], "val_par10": round(r["val_par10"], 2),
+                     "range_over_seeds": [round(r["val_par10_min_over_seeds"], 2), round(r["val_par10_max_over_seeds"], 2)]}
+                    for r in fz["ranking"]],
+        "best_protocol_candidate_under_same_averaging": {"candidate": best_prim["candidate"], "val_par10": round(best_prim["val_par10"], 2)},
+    }
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--primary", default=str(ROOT / "outputs"))
     ap.add_argument("--older-run", default=None)
+    ap.add_argument("--older-extended", default=None, help="the older-stack run folder that also holds extended/")
     ap.add_argument("--out", default=str(ROOT / "outputs" / "sensitivity.json"))
     ap.add_argument("--seeds", type=int, nargs="+", default=[1, 2, 3, 4, 5])
     ap.add_argument("--cache-dir", default=str(ROOT / "data_cache"))
@@ -71,6 +90,9 @@ def main() -> int:
     }
     if args.older_run:
         report["older_library_stack_run"] = summarize_run(Path(args.older_run))
+    if args.older_extended:
+        report["older_library_stack_extended_search"] = summarize_extended(Path(args.older_extended))
+        report["primary_stack_extended_search"] = summarize_extended(Path(args.primary))
     sm.write_json(args.out, report)
     print("wrote", args.out)
     print(json.dumps({"seed_choices": report["development_seed_check"]["choices"],

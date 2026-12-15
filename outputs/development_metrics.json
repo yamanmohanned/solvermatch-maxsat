@@ -53,9 +53,9 @@
       "val_mae": 3331.5089442899202,
       "train_rmse": 4607.293277323365,
       "train_mae": 2743.0734785543273,
-      "fit_seconds_total": 0.4975430579997919,
-      "fit_seconds_mean": 0.16584768599993063,
-      "predict_seconds_total": 0.07586261400001604,
+      "fit_seconds_total": 0.4882614459997967,
+      "fit_seconds_mean": 0.16275381533326558,
+      "predict_seconds_total": 0.06957728700012922,
       "val_relative_reduction_vs_sbs_pct": 30.57299469300775,
       "val_gap_closed_to_vbs_pct": 79.00560995798766
     },
@@ -78,9 +78,9 @@
       "val_mae": 2748.0193809055895,
       "train_rmse": 3644.6213712616423,
       "train_mae": 1910.5322966203173,
-      "fit_seconds_total": 0.655283178000218,
-      "fit_seconds_mean": 0.21842772600007265,
-      "predict_seconds_total": 0.12202899300018544,
+      "fit_seconds_total": 0.5251978320000035,
+      "fit_seconds_mean": 0.17506594400000117,
+      "predict_seconds_total": 0.08192216299971733,
       "val_relative_reduction_vs_sbs_pct": 31.162412526925582,
       "val_gap_closed_to_vbs_pct": 80.52876187543606
     },
@@ -103,9 +103,9 @@
       "val_mae": 2474.9401026197793,
       "train_rmse": 2971.9807656415514,
       "train_mae": 1445.6116410484135,
-      "fit_seconds_total": 1.0833833609997328,
-      "fit_seconds_mean": 0.36112778699991094,
-      "predict_seconds_total": 0.07179822700004479,
+      "fit_seconds_total": 0.9991228599999431,
+      "fit_seconds_mean": 0.33304095333331435,
+      "predict_seconds_total": 0.07890552900016701,
       "val_relative_reduction_vs_sbs_pct": 31.034420271218544,
       "val_gap_closed_to_vbs_pct": 80.19800898931639
     },
@@ -128,9 +128,9 @@
       "val_mae": 2260.3047063435956,
       "train_rmse": 2190.19424471647,
       "train_mae": 961.9884698153279,
-      "fit_seconds_total": 1.2746804549999524,
-      "fit_seconds_mean": 0.42489348499998414,
-      "predict_seconds_total": 0.0804385789999742,
+      "fit_seconds_total": 1.3234519289999298,
+      "fit_seconds_mean": 0.4411506429999766,
+      "predict_seconds_total": 0.08522781800002122,
       "val_relative_reduction_vs_sbs_pct": 29.955301023232792,
       "val_gap_closed_to_vbs_pct": 77.40938866407171
     }
@@ -161,5 +161,5 @@
     "name": "rf_depth10_leaf4",
     "label": "Random Forest (96 trees, max_depth=10, min_leaf=4)"
   },
-  "cv_wall_clock_seconds": 4.685321773999931
+  "cv_wall_clock_seconds": 4.3702573139999
 }

@@ -1,6 +1,31 @@
 {
   "runs": [
     {
+      "label": "primary_stack_with_xgboost",
+      "python": "3.13.18",
+      "platform": "Linux-6.18.44-fc-v1782-x86_64-with-glibc2.39",
+      "libraries": {
+        "numpy": "2.5.5",
+        "pandas": "3.1.2",
+        "scikit-learn": "1.10.0",
+        "scipy": "1.18.1",
+        "joblib": "1.6.0",
+        "matplotlib": "3.11.2",
+        "pytest": "9.2.0",
+        "xgboost": null,
+        "xgboost-cpu": "3.4.1"
+      },
+      "tests": 101,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "passed": 101,
+      "wall_clock_seconds": 16.97,
+      "pytest_summary_line": "101 passed in 16.49s",
+      "command": "python -m pytest -q tests",
+      "exit_code": 0
+    },
+    {
       "label": "primary_stack",
       "python": "3.13.18",
       "platform": "Linux-6.18.44-fc-v1782-x86_64-with-glibc2.39",
@@ -11,15 +36,17 @@
         "scipy": "1.18.1",
         "joblib": "1.6.0",
         "matplotlib": "3.11.2",
-        "pytest": "9.2.0"
+        "pytest": "9.2.0",
+        "xgboost": null,
+        "xgboost-cpu": null
       },
-      "tests": 58,
+      "tests": 101,
       "failures": 0,
       "errors": 0,
-      "skipped": 0,
-      "passed": 58,
-      "wall_clock_seconds": 4.13,
-      "pytest_summary_line": "58 passed in 3.70s",
+      "skipped": 2,
+      "passed": 99,
+      "wall_clock_seconds": 16.18,
+      "pytest_summary_line": "99 passed, 2 skipped in 15.84s",
       "command": "python -m pytest -q tests",
       "exit_code": 0
     },
@@ -34,15 +61,17 @@
         "scipy": "1.18.1",
         "joblib": "1.6.0",
         "matplotlib": "3.9.4",
-        "pytest": "9.2.0"
+        "pytest": "9.2.0",
+        "xgboost": null,
+        "xgboost-cpu": null
       },
-      "tests": 58,
+      "tests": 101,
       "failures": 0,
       "errors": 0,
-      "skipped": 0,
-      "passed": 58,
-      "wall_clock_seconds": 6.0,
-      "pytest_summary_line": "58 passed, 13 warnings in 5.62s",
+      "skipped": 2,
+      "passed": 99,
+      "wall_clock_seconds": 21.0,
+      "pytest_summary_line": "99 passed, 2 skipped, 13 warnings in 20.66s",
       "command": "python -m pytest -q tests",
       "exit_code": 0
     }

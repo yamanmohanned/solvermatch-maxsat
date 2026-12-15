@@ -447,6 +447,6 @@
     ],
     "holdout_instances_from_families_seen_in_development": 87
   },
-  "fit_seconds": 0.2981123090000892,
+  "fit_seconds": 0.25428620200000296,
   "execution_mode": "full protocol"
 }

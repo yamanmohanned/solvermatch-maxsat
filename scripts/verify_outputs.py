@@ -48,6 +48,82 @@ def par10(runtime: float, status: str, overhead: float, cutoff: float) -> float:
     return total if (status == "ok" and total <= cutoff) else 10.0 * cutoff
 
 
+def verify_extended(out, ext_dir, hold, devm, frozen_path, hold_ids, dev_ids, rt, st, fcost, solvers, cutoff, penalty, cost, folds):
+    """Recompute the extended search's headline numbers from the raw benchmark rows."""
+    fz_path = ext_dir / "extended_frozen_selection.json"
+    fz = json.loads(fz_path.read_text())
+    cands = list(csv.DictReader((ext_dir / "extended_candidates.csv").open()))
+    per_seed = list(csv.DictReader((ext_dir / "extended_per_seed.csv").open()))
+    meta = json.loads((ext_dir / "extended_run_metadata.json").read_text())
+
+    # -- selection evidence ---------------------------------------------------------------------------------
+    seeds = fz["seeds"]
+    check("extended: seeds recorded in the frozen file are consecutive from the run seed", seeds == [meta["seed"] + k for k in range(len(seeds))] and len(seeds) == meta["n_seeds"])
+    check("extended: split manifest hash equals the primary one", fz["split_manifest_sha256"] == json.loads(frozen_path.read_text())["split_manifest_sha256"])
+    check("extended: records the sha256 of the unchanged primary frozen file",
+          fz["primary_frozen_selection_sha256"] == hashlib.sha256(frozen_path.read_bytes()).hexdigest()
+          and fz["primary_chosen"] == hold["chosen_config"]["name"])
+    check("extended: its frozen file states that fold 10 was not opened for this selection", fz["holdout_opened_for_this_selection"] is False and "post-hoc" in fz["status"])
+    by_name = {r["candidate"]: r for r in cands}
+    mean_by_hand = {}
+    for name in by_name:
+        vals = [float(r["val_par10"]) for r in per_seed if r["candidate"] == name]
+        mean_by_hand[name] = sum(vals) / len(vals)
+    check("extended: every candidate's ranking score is the mean over the seeds' per-seed scores",
+          all(close(mean_by_hand[n], float(by_name[n]["val_par10"]), 1e-9) for n in by_name) and all(len([r for r in per_seed if r["candidate"] == n]) == len(seeds) for n in by_name))
+    best = sorted(by_name, key=lambda n: (round(mean_by_hand[n], 6), int(by_name[n]["order"])))[0]
+    check("extended: the chosen candidate has the lowest mean validation PAR10 (ties to the earlier candidate)",
+          fz["chosen"]["name"] == best and fz["ranking"][0]["candidate"] == best, f"{best}: {mean_by_hand[best]:.4f}")
+    check("extended: the four protocol candidates are included, unchanged", [r["candidate"] for r in cands[:4]] == [c["candidate"] for c in devm["candidates"]])
+    prim = {c["candidate"]: c for c in devm["candidates"]}
+    first = seeds[0]
+    check("extended: the protocol candidates reproduce their primary development scores at the first seed",
+          all(close(float(r["val_par10"]), prim[r["candidate"]]["val_par10"], 1e-9) for r in per_seed if int(r["seed"]) == first and r["candidate"] in prim))
+
+    # -- the chosen candidate's out-of-fold decisions recomputed from the raw rows --------------------------------------
+    dec = list(csv.DictReader((ext_dir / "extended_oof_decisions_chosen.csv").open()))
+    mine = [r for r in dec if r["candidate"] == best]
+    cd = [par10(rt[(r["instance_id"], r["chosen"])], st[(r["instance_id"], r["chosen"])], fcost[r["instance_id"]], cutoff) for r in mine]
+    check("extended: 789 out-of-fold decisions of the chosen candidate, each development instance once",
+          len(mine) == 789 and sorted(r["instance_id"] for r in mine) == dev_ids)
+    check("extended: chosen candidate's first-seed validation PAR10 recomputed from raw runtimes",
+          close(sum(cd) / len(cd), float(by_name[best]["val_par10_first_seed"]), 1e-9), f"{sum(cd)/len(cd):.4f}")
+    check("extended: no decision uses an instance from fold 10", all(folds[r["instance_id"]] != 10 for r in dec))
+
+    # -- post-hoc second look -----------------------------------------------------------------------------------
+    ph = json.loads((ext_dir / "posthoc_holdout_metrics.json").read_text()) if (ext_dir / "posthoc_holdout_metrics.json").exists() else None
+    if ph is None:
+        return
+    check("post-hoc: carries the post-hoc label", "POST-HOC" in ph["label"] and "not an untouched test" in ph["label"])
+    if ph.get("same_configuration_as_primary"):
+        check("post-hoc: the extended search picked the primary configuration, so no new fold-10 number exists", fz["chosen"]["name"] == hold["chosen_config"]["name"])
+        return
+    check("post-hoc: refers to the extended frozen file and the same split",
+          ph["frozen_selection_sha256"] == hashlib.sha256(fz_path.read_bytes()).hexdigest() and ph["split_manifest_sha256"] == fz["split_manifest_sha256"])
+    check("post-hoc: scored the extended choice", ph["chosen_config"]["name"] == fz["chosen"]["name"])
+    check("post-hoc: extended frozen file is not newer than the post-hoc metrics (mtime order)", fz_path.stat().st_mtime <= (ext_dir / "posthoc_holdout_metrics.json").stat().st_mtime)
+    rows = list(csv.DictReader((ext_dir / "posthoc_holdout_instance_results.csv").open()))
+    check("post-hoc: per-instance CSV covers exactly the 87 holdout instances", sorted(r["instance_id"] for r in rows) == hold_ids)
+    sel = {r["instance_id"]: par10(rt[(r["instance_id"], r["selected_solver"])], st[(r["instance_id"], r["selected_solver"])], fcost[r["instance_id"]], cutoff) for r in rows}
+    check("post-hoc: row-level selector costs equal the by-hand costs", all(close(float(r["selector_cost"]), sel[r["instance_id"]]) for r in rows))
+    mean_sel = sum(sel.values()) / len(sel)
+    check("post-hoc: selector mean PAR10 recomputed", close(mean_sel, ph["policies"]["selector"]["mean_par10"]), f"{mean_sel:.4f}")
+    check("post-hoc: SBS and VBS equal the primary holdout's (same instances, same SBS)",
+          ph["policies"]["sbs"]["mean_par10"] == hold["policies"]["sbs"]["mean_par10"] and ph["policies"]["vbs"]["mean_par10"] == hold["policies"]["vbs"]["mean_par10"] and ph["sbs_solver"] == hold["sbs_solver"])
+    prim_rows = {r["instance_id"]: float(r["selector_cost"]) for r in csv.DictReader((out / "holdout_instance_results.csv").open())}
+    diff = sum(sel[i] - prim_rows[i] for i in hold_ids) / len(hold_ids)
+    v = ph["vs_primary_selector"]
+    check("post-hoc: difference to the primary selector recomputed per instance", close(diff, v["difference_posthoc_minus_primary"], 1e-9), f"{diff:+.4f}")
+    check("post-hoc: paired counts versus the primary selector recomputed",
+          (sum(sel[i] < prim_rows[i] - 1e-9 for i in hold_ids), sum(sel[i] > prim_rows[i] + 1e-9 for i in hold_ids))
+          == (v["paired"]["a_cheaper"], v["paired"]["a_costlier"]))
+    check("post-hoc: the primary headline is unchanged by the second look", v["primary_selector_mean_par10"] == hold["policies"]["selector"]["mean_par10"])
+    bundle = ext_dir / "extended_selector_bundle.joblib"
+    if bundle.exists():
+        side = json.loads((ext_dir / "extended_selector_bundle.meta.json").read_text())
+        check("extended bundle: sha256 matches its sidecar", hashlib.sha256(bundle.read_bytes()).hexdigest() == side["bundle_sha256"])
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--outputs", default=str(ROOT / "outputs"))
@@ -217,6 +293,21 @@ def main() -> int:
     check("reveal's recommended-solver cost equals the by-hand cost",
           close(reveal["recommended_cost_with_feature_overhead"], par10(rt[(i, demo["recommended_solver"])], st[(i, demo["recommended_solver"])], fcost[i], cutoff)))
 
+    # ---- extended search (opt-in): recomputed independently, only when its artifacts exist ----------------------------
+    ext_dir = out / "extended"
+    if ext_dir.exists():
+        verify_extended(out, ext_dir, hold, devm, frozen_path, hold_ids, dev_ids, rt, st, fcost, solvers, cutoff, penalty, cost, folds)
+        xgb_dir = out / "extended_xgboost_cpu"
+        if xgb_dir.exists():
+            xc = {r["candidate"]: r for r in csv.DictReader((xgb_dir / "extended_candidates.csv").open())}
+            ec = {r["candidate"]: r for r in csv.DictReader((ext_dir / "extended_candidates.csv").open())}
+            check("xgboost-cpu run: the 10 scikit-learn candidates reproduce the main extended run exactly",
+                  all(close(float(xc[k]["val_par10"]), float(v["val_par10"]), 1e-9) for k, v in ec.items()))
+            xf = json.loads((xgb_dir / "extended_frozen_selection.json").read_text())
+            check("xgboost-cpu run: two XGBoost candidates were evaluated on cpu and the selection is unchanged",
+                  sorted(k for k in xc if k not in ec) == ["xgb_depth4_lr05_cpu", "xgb_depth6_lr03_cpu"]
+                  and xf["chosen"]["name"] == json.loads((ext_dir / "extended_frozen_selection.json").read_text())["chosen"]["name"])
+
     # ---- optional: another run (e.g. executed notebook) must reproduce the numbers ----------------------------------
     if args.compare:
         other = Path(args.compare)
@@ -232,6 +323,18 @@ def main() -> int:
         check("compare: frozen selection file identical", (other / "frozen_selection.json").read_bytes() == frozen_path.read_bytes())
         d_rec = json.loads((other / "demo_recommendation.json").read_text())
         check("compare: demo recommendation identical", d_rec["ranking"] == demo["ranking"])
+        if (other / "extended").exists() and (out / "extended").exists():
+            def ext_rows(folder):
+                return [{k: v for k, v in r.items() if "seconds" not in k}
+                        for r in csv.DictReader((folder / "extended" / "extended_candidates.csv").open())]
+            check("compare: extended candidate table identical (fit times aside)", ext_rows(other) == ext_rows(out))
+            fa = json.loads((other / "extended" / "extended_frozen_selection.json").read_text())
+            fb = json.loads((out / "extended" / "extended_frozen_selection.json").read_text())
+            check("compare: extended frozen choice and ranking identical",
+                  fa["chosen"] == fb["chosen"] and [(r["candidate"], r["val_par10"]) for r in fa["ranking"]]
+                  == [(r["candidate"], r["val_par10"]) for r in fb["ranking"]])
+            same = (other / "extended" / "extended_oof_decisions_chosen.csv").read_bytes() == (out / "extended" / "extended_oof_decisions_chosen.csv").read_bytes()
+            check("compare: extended out-of-fold decisions of the chosen candidate identical", same)
 
     failed = [c for c in CHECKS if not c["passed"]]
     report = {"description": "Independent recomputation from the raw ARFF files (standard library only)",

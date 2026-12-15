@@ -1,6 +1,6 @@
 {
   "description": "Independent recomputation from the raw ARFF files (standard library only)",
-  "n_checks": 46,
+  "n_checks": 71,
   "n_failed": 0,
   "checks": [
     {
@@ -232,8 +232,133 @@
       "name": "reveal's recommended-solver cost equals the by-hand cost",
       "passed": true,
       "detail": ""
+    },
+    {
+      "name": "extended: seeds recorded in the frozen file are consecutive from the run seed",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "extended: split manifest hash equals the primary one",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "extended: records the sha256 of the unchanged primary frozen file",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "extended: its frozen file states that fold 10 was not opened for this selection",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "extended: every candidate's ranking score is the mean over the seeds' per-seed scores",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "extended: the chosen candidate has the lowest mean validation PAR10 (ties to the earlier candidate)",
+      "passed": true,
+      "detail": "et_depth14_leaf2_t300: 3023.2914"
+    },
+    {
+      "name": "extended: the four protocol candidates are included, unchanged",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "extended: the protocol candidates reproduce their primary development scores at the first seed",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "extended: 789 out-of-fold decisions of the chosen candidate, each development instance once",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "extended: chosen candidate's first-seed validation PAR10 recomputed from raw runtimes",
+      "passed": true,
+      "detail": "3014.1068"
+    },
+    {
+      "name": "extended: no decision uses an instance from fold 10",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "post-hoc: carries the post-hoc label",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "post-hoc: refers to the extended frozen file and the same split",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "post-hoc: scored the extended choice",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "post-hoc: extended frozen file is not newer than the post-hoc metrics (mtime order)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "post-hoc: per-instance CSV covers exactly the 87 holdout instances",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "post-hoc: row-level selector costs equal the by-hand costs",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "post-hoc: selector mean PAR10 recomputed",
+      "passed": true,
+      "detail": "5840.4949"
+    },
+    {
+      "name": "post-hoc: SBS and VBS equal the primary holdout's (same instances, same SBS)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "post-hoc: difference to the primary selector recomputed per instance",
+      "passed": true,
+      "detail": "-2.1356"
+    },
+    {
+      "name": "post-hoc: paired counts versus the primary selector recomputed",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "post-hoc: the primary headline is unchanged by the second look",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "extended bundle: sha256 matches its sidecar",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "xgboost-cpu run: the 10 scikit-learn candidates reproduce the main extended run exactly",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "xgboost-cpu run: two XGBoost candidates were evaluated on cpu and the selection is unchanged",
+      "passed": true,
+      "detail": ""
     }
   ],
-  "compared_with": null,
+  "compared_with": "outputs of the isolated notebook run (other)",
   "python": "3.13.18"
 }

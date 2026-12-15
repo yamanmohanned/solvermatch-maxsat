@@ -11,3 +11,6 @@ venv*/
 solvermatch_work/
 _solvermatch_src/
 build/
+
+# large optional artifact: recreate with `python solvermatch.py extend --posthoc-holdout`
+outputs/extended/*.joblib

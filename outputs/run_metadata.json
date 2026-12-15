@@ -1,7 +1,7 @@
 {
   "project": "SolverMatch",
-  "solvermatch_version": "1.0.0",
-  "solvermatch_py_sha256": "3979845c7e08e934a7cfb01071445a6f4b140e2ef046262362e528b4c3bc2687",
+  "solvermatch_version": "1.1.0",
+  "solvermatch_py_sha256": "9760c1327eb6a8007e7defe352d73adbf5f48c7832d5a7a98f99e0551801ceac",
   "execution_mode": "full protocol",
   "command": "python solvermatch.py run",
   "seed": 42,
@@ -27,15 +27,15 @@
     }
   },
   "wall_clock_seconds": {
-    "load_and_audit": 1.427,
+    "load_and_audit": 1.84,
     "split": 0.01,
-    "explore_development": 0.012,
-    "development_cv": 4.687,
+    "explore_development": 0.013,
+    "development_cv": 4.372,
     "freeze": 0.001,
-    "holdout_refit_and_replay": 0.367,
-    "bundle_save_reload": 0.308,
-    "figures": 1.618,
-    "total_so_far": 10.919
+    "holdout_refit_and_replay": 0.305,
+    "bundle_save_reload": 0.228,
+    "figures": 1.391,
+    "total_so_far": 10.554
   },
   "data_files": {
     "description.txt": {
