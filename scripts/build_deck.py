@@ -9,6 +9,7 @@ ILLUSTRATIVE) and a source line.
 """
 from __future__ import annotations
 
+import csv
 import json
 from pathlib import Path
 
@@ -40,6 +41,11 @@ MARGIN = Inches(0.55)
 
 def J(name: str) -> dict:
     return json.loads((OUT / name).read_text(encoding="utf-8"))
+
+
+def read_csv(path: Path) -> list[dict]:
+    with path.open(encoding="utf-8", newline="") as fh:
+        return list(csv.DictReader(fh))
 
 
 def f0(x: float) -> str:
@@ -488,6 +494,66 @@ def build() -> None:
              "This is the main caveat of the result: it rests on five instances, so the 17 percent headline should be read together with the interval and the sensitivity check. "
              "The library-version check re-ran the whole protocol with older numpy, pandas and scikit-learn: the development ranking changed, a different configuration was frozen, and the holdout gain was smaller. "
              "We report the pre-declared primary run, not the better of the two.")
+
+    # 8b --- extension: wider search, labelled post-hoc ----------------------------------------------------------------
+    EXT, XGB = OUT / "extended", OUT / "extended_xgboost_cpu"
+    efz = json.loads((EXT / "extended_frozen_selection.json").read_text(encoding="utf-8"))
+    post = json.loads((EXT / "posthoc_holdout_metrics.json").read_text(encoding="utf-8"))
+    emeta = json.loads((EXT / "extended_run_metadata.json").read_text(encoding="utf-8"))
+    ec = {r["candidate"]: {k: (float(v) if k not in ("candidate", "family", "label", "params", "seed_dependent") else v) for k, v in r.items()}
+          for r in read_csv(EXT / "extended_candidates.csv")}
+    xc = {r["candidate"]: r for r in read_csv(XGB / "extended_candidates.csv")}
+    echosen = efz["chosen"]["name"]
+    prim_names = [c["candidate"] for c in dev["candidates"]]
+    best_prim = min(prim_names, key=lambda k: (ec[k]["val_par10"], ec[k]["order"]))
+    et = ec[echosen]
+    pv = post["vs_primary_selector"]
+    xg = sorted(k for k in xc if k.startswith("xgb"))
+    solved_gain = et["val_solved_mean"] - ec[best_prim]["val_solved_mean"]
+    assert echosen != chosen and "POST-HOC" in post["label"] and efz["holdout_opened_for_this_selection"] is False
+    assert et["val_par10"] == min(r["val_par10"] for r in ec.values()) and et["val_par10"] < ec[best_prim]["val_par10"]
+    assert pv["primary_selector_mean_par10"] == sel["mean_par10"] and pv["bootstrap"]["mean_diff_ci"][0] < 0 < pv["bootstrap"]["mean_diff_ci"][1]
+    assert all(float(xc[k]["val_par10"]) > et["val_par10"] for k in xg) and len(xg) == 2 and emeta["accelerator"]["nvidia_smi"] is None
+    s = base_slide(prs, "Extension: a wider search, labelled post-hoc",
+                   f"Better on the development folds ({f0(et['val_par10'])} vs {f0(ec[best_prim]['val_par10'])} s), indistinguishable on a second look at fold 10.",
+                   "outputs/extended/*, outputs/extended_xgboost_cpu/* (opt-in; the protocol result on slide 7 is unchanged)",
+                   "DEVELOPMENT + POST-HOC (opt-in)", "dev", nxt())
+    text_box(s, MARGIN, Inches(1.68), Inches(5.6), Inches(0.3),
+             [{"t": "DEVELOPMENT, folds 1-9, mean over 3 seeds (* = chosen)", "bold": True, "size": 12, "color": BLUE}])
+    show = [echosen, "hurdle_rf_depth10_leaf4", "rf_depth14_leaf2_mf05_t300", best_prim]
+    rows = [["Candidate", "Val PAR10", "Solved"]]
+    for k in show:
+        rows.append([k + (" *" if k == echosen else "") + (" (protocol)" if k == best_prim else ""), f2(ec[k]["val_par10"]), f"{ec[k]['val_solved_mean']:.1f}/{int(ec[k]['val_n'])}"])
+    for k in xg:
+        rows.append([k + " (CPU)", f2(float(xc[k]["val_par10"])), f"{float(xc[k]['val_solved_mean']):.1f}/{int(float(xc[k]['val_n']))}"])
+    table(s, rows, MARGIN, Inches(2.0), [Inches(3.45), Inches(1.15), Inches(1.0)], row_h=Inches(0.4), size=11, bold_rows=(1,),
+          fills={1: RGBColor.from_string("DCEAF7")})
+    text_box(s, Inches(6.5), Inches(1.68), Inches(6.2), Inches(0.3),
+             [{"t": "POST-HOC second look at fold 10 (not an untouched test)", "bold": True, "size": 12, "color": ORANGE}])
+    rows = [["Policy", "PAR10 (s)", "Solved"],
+            ["Frozen protocol selector (headline)", f2(pv["primary_selector_mean_par10"]), f"{pv['solved_primary']}/{n}"],
+            [f"Post-hoc selector {echosen}", f2(pv["posthoc_selector_mean_par10"]), f"{pv['solved_posthoc']}/{n}"],
+            [f"SBS {hold['sbs_solver']}", f2(sbs["mean_par10"]), f"{sbs['solved']}/{n}"],
+            ["VBS oracle", f2(vbs["mean_par10"]), f"{vbs['solved']}/{n}"]]
+    table(s, rows, Inches(6.5), Inches(2.0), [Inches(3.75), Inches(1.4), Inches(1.0)], row_h=Inches(0.4), size=11, bold_rows=(2,),
+          fills={2: RGBColor.from_string("FDEBD3")})
+    text_box(s, Inches(6.5), Inches(4.05), Inches(6.2), Inches(0.8),
+             [f"Paired vs the frozen model: {pv['paired']['a_cheaper']} cheaper, {pv['paired']['a_costlier']} costlier, {pv['paired']['tied']} tied; "
+              f"mean difference {pv['difference_posthoc_minus_primary']:+.2f} s, interval [{f2(pv['bootstrap']['mean_diff_ci'][0])}, {f2(pv['bootstrap']['mean_diff_ci'][1])}] includes zero."],
+             size=12, color=GRAY)
+    text_box(s, MARGIN, Inches(5.0), Inches(12.2), Inches(2.0),
+             [[("Why no holdout change: ", True), (f"the development gain is about {solved_gain:.1f} solved instances in {nd}, i.e. roughly {solved_gain / nd * n:.1f} in an {n}-instance fold, "
+                                                  "so fold 10 could not have shown it.", False)],
+              [("Caveats: ", True), ("ten candidates were compared on the same folds (winner's curse) and fold 10 had already been scored once, so this is exploratory; the protocol result stays the headline.", False)],
+              [("GPU: ", True), (f"no benefit is claimed. XGBoost (the only GPU-capable family) did not beat the CPU winner on development, and its cuda path was never run on GPU hardware here; "
+                                 "XGBoost silently falls back to CPU without a GPU, so the code checks the device actually used.", False)]],
+             size=13, space_after=4)
+    notes(s, "This slide is an opt-in extension added after the protocol result existed, so it is labelled post-hoc. "
+             f"Left: a wider development-only search over ten candidates, ranked by the mean over three seeds of the out-of-fold PAR10; {echosen} (Extra Trees) wins by {f2(ec[best_prim]['val_par10'] - et['val_par10'])} s over the protocol's best forest. "
+             "Right: the same candidate refit on folds 1-9 and replayed once on fold 10 beside the frozen model. The two are within a couple of seconds of PAR10; the interval of the difference includes zero. "
+             f"The development gain corresponds to about {solved_gain:.1f} solved instances out of {nd}, which scales to well under one instance on an {n}-instance fold, so a null result on fold 10 is expected and not evidence either way. "
+             "XGBoost was added as the optional GPU-capable family; on CPU it was not better than Extra Trees on development. "
+             "The cuda device was not run on GPU hardware in this environment; the code verifies the device actually used because XGBoost otherwise falls back to the CPU silently.")
 
     # 9 ---- demo ---------------------------------------------------------------------------------------------------
     s = base_slide(prs, "Demo: recommend first, then reveal",

@@ -18,6 +18,12 @@ in 5 instances** where the SBS timed out and the selector found a solver that fi
 result is sensitive to the scikit-learn version (see [Mixed and negative findings](#mixed-and-negative-findings)).
 Scores are *replays of recorded benchmark runs*; no solver was executed.
 
+**Added later, clearly separate (opt-in, post-hoc):** a wider development-only search
+([details](#extended-search-and-the-optional-gpu-experiment-added-after-the-protocol-result)) found a candidate (`et_depth14_leaf2_t300`) that is better on the
+development folds (3,023.29 against 3,195.55 PAR10 for the best protocol candidate under the same averaging), but on a labelled
+post-hoc second look at fold 10 it is indistinguishable from the frozen model (5,840.49 against 5,842.63 PAR10). The headline above is unchanged.
+A GPU is not part of the method, and the optional XGBoost experiment did not beat that CPU candidate on development.
+
 ## Links
 
 | What | Where |
@@ -29,7 +35,7 @@ Scores are *replays of recorded benchmark runs*; no solver was executed.
 
 The Colab link points at the pull-request branch `claude/dazzling-hawking-gxhwld`; after the branch is merged, replace the branch name in the
 URL with `main`. The notebook was executed locally (see [Verification](#verification)); **it has not been opened in Colab by
-the author of this change.** The slide deck is `Algorithm_Selection_MAXSAT.pptx` (12 slides with speaker notes; every number and chart comes from `outputs/`).
+the author of this change.** The slide deck is `Algorithm_Selection_MAXSAT.pptx` (13 slides with speaker notes; every number and chart comes from `outputs/`).
 
 ## Quick start
 
@@ -37,7 +43,8 @@ the author of this change.** The slide deck is `Algorithm_Selection_MAXSAT.pptx`
 
 1. Open the notebook through the link above (or upload `Algorithm_Selection_MAXSAT_Colab.ipynb` to Colab).
 2. Keep the default CPU runtime (*Runtime → Change runtime type → Hardware accelerator: None*).
-3. *Runtime → Run all.* No GPU, login, Drive mount or path edits are needed. The notebook downloads six small files
+3. *Runtime → Run all.* No GPU, login, Drive mount or path edits are needed (the code is written to the runtime in fourteen short, annotated
+   section cells that a hash check verifies; step 10 is an optional wider search with flags `RUN_EXTENDED_SEARCH`, `XGB_DEVICE` and `POSTHOC_HOLDOUT`). The notebook downloads six small files
    (about 0.9 MB) from the pinned dataset commit, verifies their SHA-256 hashes, and writes everything under
    `solvermatch_work/`. The last cell zips the outputs and, inside Colab, offers a download.
 
@@ -47,6 +54,15 @@ the author of this change.** The slide deck is `Algorithm_Selection_MAXSAT.pptx`
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt            # numpy, pandas, scikit-learn, matplotlib, pyyaml
 python solvermatch.py run                  # audit, split, develop, freeze, holdout, bundle, demo, figures -> outputs/
+```
+
+Optional extras (neither is needed for the default workflow):
+
+```bash
+python solvermatch.py extend                      # wider development-only search (about 42 s on this machine), writes outputs/extended/
+python solvermatch.py extend --posthoc-holdout    # ...plus ONE labelled post-hoc second look at fold 10
+pip install -r requirements-gpu.txt               # adds xgboost
+python solvermatch.py extend --with-xgboost cpu   # also evaluate the opt-in XGBoost candidates (use `cuda` on a GPU runtime)
 ```
 
 Exact versions used for the recorded results are in `requirements-lock.txt`
@@ -71,7 +87,7 @@ joblib files are pickles.
 
 ```bash
 pip install -r requirements-dev.txt        # adds pytest, nbformat, nbclient, ipykernel, python-pptx
-python -m pytest -q tests                  # 58 tests, including hand-calculated PAR10 cases
+python -m pytest -q tests                  # 101 tests, including hand-calculated PAR10 cases
 python scripts/verify_outputs.py           # independent recomputation from the raw ARFF files (stdlib only)
 python scripts/build_notebook.py && python scripts/execute_notebook.py   # rebuild and execute the notebook
 ```
@@ -133,10 +149,10 @@ repository.
 
 | Candidate | Validation PAR10 (s) | Solved | Train PAR10 (s) | Val − train | Val RMSE | Fit time, 3 fits (s) |
 |---|---|---|---|---|---|---|
-| `rf_depth6_leaf8` | 3,231.54 | 669/789 | 2,993.96 | 237.6 | 5,615.9 | 0.50 |
-| `rf_depth10_leaf4` **(chosen)** | 3,204.10 | 670/789 | 2,915.53 | 288.6 | 5,165.0 | 0.66 |
-| `hgb_leaves8_leaf20` | 3,210.06 | 670/789 | 2,879.79 | 330.3 | 4,936.9 | 1.08 |
-| `hgb_leaves12_leaf12` | 3,260.29 | 668/789 | 2,872.54 | 387.7 | 4,817.1 | 1.27 |
+| `rf_depth6_leaf8` | 3,231.54 | 669/789 | 2,993.96 | 237.6 | 5,615.9 | 0.49 |
+| `rf_depth10_leaf4` **(chosen)** | 3,204.10 | 670/789 | 2,915.53 | 288.6 | 5,165.0 | 0.53 |
+| `hgb_leaves8_leaf20` | 3,210.06 | 670/789 | 2,879.79 | 330.3 | 4,936.9 | 1.00 |
+| `hgb_leaves12_leaf12` | 3,260.29 | 668/789 | 2,872.54 | 387.7 | 4,817.1 | 1.32 |
 
 The four candidates lie within 56.2 PAR10 of each other: this is a near-tie, and `rf_depth10_leaf4` won by
 6.0 PAR10 over the runner-up. On the development folds it cuts PAR10 by
@@ -194,6 +210,72 @@ it was not chosen for its outcome. From features alone the selector recommends *
 **This is a poor recommendation** (and the largest single loss against the SBS in the holdout, 137.16 s),
 shown on purpose because it is what the rule produced. In PAR10 terms it is small next to a single timeout.
 
+## Extended search and the optional GPU experiment (added after the protocol result)
+
+**What this is, and what it is not.** After the result above was frozen and scored, a wider search was added on request (the request: a more
+accurate model that can also be trained on a GPU in Colab). It is a separate opt-in command (`python solvermatch.py extend`, notebook step 10) and never rewrites the protocol's
+frozen file or results. **Fold 10 had already been scored once, so everything selected here is a post-hoc selection: the holdout result above
+remains the headline.** The extended selection rule, the seeds and the output folder (`outputs/extended/`, with its own
+`extended_frozen_selection.json`) are fixed before the post-hoc stage runs, and that stage refuses to run unless the primary holdout result exists.
+
+**Search (DEVELOPMENT: folds 1-9 only, pooled out-of-fold, feature-cost-aware PAR10, mean over seeds 42, 43, 44).** The four protocol
+candidates plus six: a 300-tree forest, a forest with 300 trees that sees half of the features per split (`mf05`), Extra Trees, boosting with
+half the learning rate and twice the iterations, the average of a forest and a boosting model, and a *hurdle* model (predicted solve probability
+× predicted runtime-if-solved + (1 − probability) × penalty). Candidates that do not depend on the seed are fitted once.
+
+| Rank | Candidate | Mean val PAR10 (s) | Range over seeds | Solved (mean) | Gap to VBS closed | Fit time per fit (s) |
+|---|---|---|---|---|---|---|
+| 1 | `et_depth14_leaf2_t300` **(chosen)** | 3,023.29 | 3,014.1 to 3,040.9 | 676.7/789 | 90.6% | 0.27 |
+| 2 | `hurdle_rf_depth10_leaf4` | 3,067.45 | 3,040.6 to 3,093.2 | 675.0/789 | 88.1% | 1.33 |
+| 3 | `rf_depth14_leaf2_mf05_t300` | 3,102.24 | 3,091.9 to 3,120.4 | 673.7/789 | 86.2% | 0.37 |
+| 4 | `ens_rf10_t300_hgb8_leaf20` | 3,152.18 | 3,151.9 to 3,152.7 | 672.0/789 | 83.4% | 0.77 |
+| 5 | `hgb_leaves8_leaf20_lr05` | 3,160.50 | 3,160.5 to 3,160.5 | 672.0/789 | 82.9% | 0.55 |
+| 6 | `rf_depth10_leaf4` (protocol) | 3,195.55 | 3,178.8 to 3,204.1 | 670.3/789 | 81.0% | 0.17 |
+| 7 | `rf_depth10_leaf4_t300` | 3,205.23 | 3,179.8 to 3,230.5 | 670.0/789 | 80.5% | 0.49 |
+| 8 | `hgb_leaves8_leaf20` (protocol) | 3,210.06 | 3,210.1 to 3,210.1 | 670.0/789 | 80.2% | 0.33 |
+| 9 | `rf_depth6_leaf8` (protocol) | 3,259.51 | 3,207.5 to 3,339.4 | 668.0/789 | 77.5% | 0.14 |
+| 10 | `hgb_leaves12_leaf12` (protocol) | 3,260.29 | 3,260.3 to 3,260.3 | 668.0/789 | 77.4% | 0.43 |
+
+* **Winner:** `et_depth14_leaf2_t300` (3,023.29 s, 35.0% below the SBS) against the best protocol candidate `rf_depth10_leaf4`
+  under the same averaging (3,195.55 s): **172.26 s lower (5.4%)**, about
+  6.3 more solved instances out of 789. Seed noise does not explain it: its worst seed
+  (3,040.94 s) is below the best of five other seeds for the protocol forest (3,103.10 s). The same candidate wins with the same score
+  under the older library stack (`outputs/sensitivity.json`: forests and Extra Trees reproduce across the two stacks, boosting does not).
+* **Caveats.** Ten candidates were compared on the same development folds, so the winner's score is optimistic (a winner's curse), and no
+  interval for the development difference was computed. The comparison is exploratory evidence, not a test.
+
+**Post-hoc second look at fold 10 (POST-HOC, not an untouched test).** `et_depth14_leaf2_t300` was refit on folds 1-9 and replayed once on the same 87 instances
+(`outputs/extended/posthoc_holdout_metrics.json`, labelled in the file):
+
+| Policy | Mean PAR10 (s) | Solved |
+|---|---|---|
+| Frozen protocol selector `rf_depth10_leaf4` (the headline) | 5,842.63 | 63/87 |
+| Post-hoc selector `et_depth14_leaf2_t300` | 5,840.49 | 63/87 |
+
+The difference is -2.14 s PAR10 (7 instances cheaper, 10 costlier, 70 tied;
+approximate paired bootstrap interval of the difference [-7.15, 1.61] s, which includes zero). **The wider search
+did not move the holdout result.** That is also what to expect: the development gain is about 6.3 solved instances in 789, which
+scales to roughly 0.7 instance in an 87-instance fold, so this holdout could not have shown it. "No measurable change" is what the data support; it is neither
+evidence of a benefit nor of harm.
+
+**Optional XGBoost / GPU experiment.** `--with-xgboost cpu|cuda` adds two XGBoost candidates (per-solver gradient boosting, installed through
+`requirements-gpu.txt`). What was and was not measured:
+
+| Candidate (run on CPU, development folds 1-9) | Mean val PAR10 (s) | Range over seeds | Solved (mean) | Fit time per fit (s) |
+|---|---|---|---|---|
+| `xgb_depth4_lr05_cpu` | 3,184.08 | 3,156.2 to 3,238.1 | 671.0/789 | 0.69 |
+| `xgb_depth6_lr03_cpu` | 3,210.86 | 3,185.3 to 3,237.5 | 670.0/789 | 1.97 |
+
+* Neither XGBoost candidate beats `et_depth14_leaf2_t300` on development (3,023.29 s), and `et_depth14_leaf2_t300` fits in 0.27 s per fit on the CPU. The
+  models are small (789 development rows, 37 features, 6 solvers), so there is no reason to expect a GPU to improve accuracy, and
+  scikit-learn's forests and boosting (the protocol's models) have no GPU path. **Whether `cuda` is faster has not been measured.**
+* **The `cuda` path was never executed on GPU hardware** (this environment has no GPU: `accelerator.nvidia_smi` is null in `outputs/extended/extended_run_metadata.json`). It is code-reviewed and
+  its failure mode is tested: XGBoost silently falls back to the CPU when it cannot find a GPU, which would have mislabelled a CPU run as a GPU run, so the
+  device actually used is verified before and after every fit and the run stops with a clear message otherwise. Trained models are switched to CPU
+  inference before saving, so bundles stay portable.
+* Run time: `extend` took 42 s on 4 CPUs (the protocol's `run` takes 11 s); the XGBoost experiment run on its own took
+  66 s.
+
 ## Mixed and negative findings
 
 * **The gain rests on 5 instances.** 5 of 87 instances account for
@@ -225,6 +307,10 @@ shown on purpose because it is what the rule produced. In PAR10 terms it is smal
 * **Feature overhead never decided an outcome here.** No recorded `ok` run plus its feature cost exceeds the cutoff in this snapshot (largest feature cost
   21.92 s; largest `ok` runtime 2,094.69 s), so the "overhead pushes a success past the cutoff" rule is exercised only by hand-calculated unit tests and a labelled what-if in
   the notebook, not by real data.
+* **The wider search did not improve the holdout.** The best development candidate (`et_depth14_leaf2_t300`) looked clearly better on folds 1-9 but is within
+  2.14 s PAR10 of the frozen model on the post-hoc fold-10 look (an interval that includes zero); the holdout is too small and too
+  close to the oracle (229.72 s above the VBS) to resolve a development gain of this size. Fold 10 is no longer untouched for the extended selection.
+* **No GPU benefit is claimed.** The only GPU-capable family (XGBoost) did not beat the CPU winner on development, and its `cuda` path has not been run on a GPU.
 
 ## Verification
 
@@ -232,13 +318,14 @@ Environment for all verification below: **a local clean-virtualenv CPU run on Li
 
 | Check | Result |
 |---|---|
-| Unit tests (`python -m pytest -q tests`), primary stack | 58/58 passed in 4.13 s |
-| Unit tests, older stack (numpy 2.1.3, pandas 2.2.3, scikit-learn 1.6.1) | 58/58 passed (`58 passed, 13 warnings in 5.62s`) |
-| Independent recomputation from raw ARFF (`scripts/verify_outputs.py`, stdlib only: SBS, VBS, PAR10 per policy, paired counts, development out-of-fold scores, hand cases, schema, bundle hash, CLI reproduction of the demo) | 46/46 checks passed |
-| Same checks on the outputs of the isolated notebook run, plus 6 notebook-vs-CLI comparisons | 52/52 checks passed |
-| Notebook executed end to end in an empty temporary directory, standard CPU, no project files | 18.5 s including download, no error outputs |
+| Unit tests (`python -m pytest -q tests`), primary stack, XGBoost not installed | 99 passed, 2 skipped (the two XGBoost tests) of 101, in 16.18 s |
+| Unit tests, primary stack with XGBoost 3.4.1 (CPU build) installed | 101/101 passed |
+| Unit tests, older stack (numpy 2.1.3, pandas 2.2.3, scikit-learn 1.6.1) | 99 passed, 2 skipped of 101 (`99 passed, 2 skipped, 13 warnings in 20.66s`) |
+| Independent recomputation from raw ARFF (`scripts/verify_outputs.py`, stdlib only: SBS, VBS, PAR10 per policy, paired counts, development out-of-fold scores, hand cases, schema, bundle hash, CLI reproduction of the demo, and the extended search: seed-mean ranking, the chosen candidate's out-of-fold score and the post-hoc costs recomputed from raw runtimes) | 71/71 checks passed |
+| Same checks on the outputs of the isolated notebook run, plus 9 notebook-vs-CLI comparisons | 80/80 checks passed |
+| Notebook executed end to end in an empty temporary directory, standard CPU, no project files | 55.2 s including download, no error outputs |
 | Bundle save and reload reproduces all 87 holdout recommendations and costs | yes |
-| Slide deck (12 slides, speaker notes on every slide) rendered to PDF with LibreOffice and inspected slide by slide for overflow and overlap | done; not opened in PowerPoint |
+| Slide deck (13 slides, speaker notes on every slide) rendered to PDF with LibreOffice and inspected slide by slide for overflow and overlap | done; not opened in PowerPoint |
 
 Hand-calculated PAR10 cases (success, timeout, a success pushed past the cutoff by feature overhead, exact boundary, all-fail,
 SBS/VBS) are unit tests in `tests/test_solvermatch.py`. Leakage checks include a test in which poisoned holdout outcomes leave
@@ -255,9 +342,10 @@ every development result identical. The notebook embeds the repository module by
 | Command | `python solvermatch.py run` (cold download cache) |
 | Seed / workers | 42 / at most 2 |
 | Data revision | `551b22beef8df17de59286b4822ef720e0aa4d6f` (six files hash-checked; hashes in `outputs/audit_summary.json`) |
-| Wall clock, `run` | 10.9 s total: load and audit 1.4 s, development CV 4.7 s, holdout refit and replay 0.37 s, bundle save/reload 0.31 s, figures 1.6 s |
-| Wall clock, notebook | 18.5 s including download |
-| Bundle | selector_bundle.joblib, 766 KiB, sha256 `3fedb1a2e090e180…`; single-row inference median 10.3 ms |
+| Wall clock, `run` | 10.6 s total: load and audit 1.8 s, development CV 4.4 s, holdout refit and replay 0.30 s, bundle save/reload 0.23 s, figures 1.4 s |
+| Wall clock, `extend --posthoc-holdout` | 42.1 s total: wider development search 41.1 s, post-hoc refit and replay 0.42 s |
+| Wall clock, notebook | 55.2 s including download |
+| Bundle | selector_bundle.joblib, 766 KiB, sha256 `20565c069c8c02b6…`; single-row inference median 10.1 ms |
 
 Results can differ with other library versions (see above). To reproduce the recorded numbers, install the versions in
 `requirements-lock.txt` on a Python version that provides them. Re-running with the same versions on this machine
@@ -272,6 +360,12 @@ reproduced identical metrics and a byte-identical `frozen_selection.json`.
 * The benchmark-family label used for reporting was corrected after the first full run (it initially used a sub-folder
   name); this changed labels only, not any metric.
 * The sensitivity runs (older library stack, seed check) were run after the primary result was frozen and did not change it.
+* The extended search was added after the primary result existed and was scored, at the project owner's request. Its selection used only folds 1-9;
+  the post-hoc fold-10 look was taken once, after the extended selection was written, and its candidate list was not edited afterwards. The candidate list
+  itself was written after the primary fold-10 score was known (it was not tuned on fold 10, but its author knew the protocol selector's holdout result), and the
+  development search was run and inspected on its own before the post-hoc stage was ever executed.
+* While testing the optional `cuda` path on a machine without a GPU, XGBoost 3.x ran the "cuda" candidates on the CPU without an error. The extension
+  therefore checks the device the booster actually used and stops otherwise (unit-tested); no result in this repository came from the unchecked version.
 
 ## Known limits
 
@@ -284,6 +378,8 @@ reproduced identical metrics and a byte-identical `frozen_selection.json`.
 * **Seven of the 37 features are constant on the development folds** (`soft_mean`, `soft_std`, `soft_min`, …),
   consistent with unit soft-clause weights in this snapshot; trees ignore them.
 * **Single holdout split.** The result is one official fold, not a cross-validated estimate of the whole benchmark.
+* **Extended-search selections are exploratory.** More candidates compared on the same development folds inflate the winner's score, and fold 10 has already been used once.
+  A cleaner test would need data the project has not seen (other folds of a different scenario or new instances).
 * **Feature cost** is the recorded cost of the `group_basics` step on the benchmark's machine, not the cost of running a feature extractor
   on your instance.
 
@@ -291,10 +387,10 @@ reproduced identical metrics and a byte-identical `frozen_selection.json`.
 
 | Path | Purpose |
 |---|---|
-| `solvermatch.py` | Single module: ARFF parsing, audit, split, scoring, models, bundle, figures, CLI (`run`, `audit`, `recommend`, `reveal`) |
-| `Algorithm_Selection_MAXSAT_Colab.ipynb` | Executed Colab notebook (inlines the module; outputs kept) |
+| `solvermatch.py` | Single module: ARFF parsing, audit, split, scoring, models, bundle, figures, CLI (`run`, `audit`, `extend`, `recommend`, `reveal`) |
+| `Algorithm_Selection_MAXSAT_Colab.ipynb` | Executed Colab notebook (writes the module in 14 annotated section cells; outputs kept) |
 | `Algorithm_Selection_MAXSAT.pptx` | Presentation with speaker notes (built from `outputs/`) |
-| `requirements.txt`, `requirements-dev.txt`, `requirements-lock.txt` | Minimal, development and exact pinned dependencies |
+| `requirements.txt`, `requirements-dev.txt`, `requirements-lock.txt`, `requirements-gpu.txt` | Minimal, development, exact pinned, and optional XGBoost dependencies |
 | `tests/test_solvermatch.py` | Unit and real-data tests |
 | `scripts/` | `verify_outputs.py` (independent recomputation), `build_notebook.py`, `execute_notebook.py`, `build_readme.py`, `build_deck.py`, `record_tests.py`, `summarize_sensitivity.py` |
 | `outputs/audit_summary.json`, `split_manifest.csv/.json` | Data audit and the frozen split |
@@ -305,6 +401,8 @@ reproduced identical metrics and a byte-identical `frozen_selection.json`.
 | `outputs/selector_bundle.joblib`, `selector_bundle.meta.json`, `inference_check.json` | Deployable pipeline, ordered schema and version metadata, reload check |
 | `outputs/demo_recommendation.json`, `demo_reveal.json` | Demo recommendation and (separate) ground-truth reveal |
 | `outputs/run_metadata.json`, `sensitivity.json`, `test_report.json`, `verification*.json` | Environment, timing, sensitivity, test and verification records |
+| `outputs/extended/` | Opt-in wider search: candidate table, per-seed scores, chosen candidate's out-of-fold decisions, its own frozen file, the labelled post-hoc fold-10 result and per-instance costs, run metadata (the 7 MB `extended_selector_bundle.joblib` is git-ignored; `extend --posthoc-holdout` recreates it) |
+| `outputs/extended_xgboost_cpu/` | The same search with the two XGBoost candidates on CPU (development only) |
 | `outputs/figures/` | Six PNG figures |
 
 ## Future work

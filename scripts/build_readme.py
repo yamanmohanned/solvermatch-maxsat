@@ -9,7 +9,10 @@ assertions, so the build fails instead of printing a sentence the numbers do not
 """
 from __future__ import annotations
 
+import csv
 import json
+import re
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,6 +25,11 @@ DATA_URL = "https://github.com/coseal/aslib_data/tree/551b22beef8df17de59286b482
 
 def J(name: str) -> dict:
     return json.loads((OUT / name).read_text(encoding="utf-8"))
+
+
+def read_csv(path: Path) -> list[dict]:
+    with path.open(encoding="utf-8", newline="") as fh:
+        return list(csv.DictReader(fh))
 
 
 def f2(x: float) -> str:
@@ -45,6 +53,15 @@ def main() -> None:
     bundle_meta, split = J("selector_bundle.meta.json"), J("split_manifest.json")
     nb = json.loads((ROOT / "Algorithm_Selection_MAXSAT_Colab.ipynb").read_text(encoding="utf-8"))
     nb_exec = nb["metadata"]["solvermatch_execution"]
+    with zipfile.ZipFile(ROOT / "Algorithm_Selection_MAXSAT.pptx") as zf:
+        n_slides = len([x for x in zf.namelist() if re.fullmatch(r"ppt/slides/slide\d+\.xml", x)])
+    EXT, XGB = OUT / "extended", OUT / "extended_xgboost_cpu"
+    ext_fz = json.loads((EXT / "extended_frozen_selection.json").read_text(encoding="utf-8"))
+    ext_meta = json.loads((EXT / "extended_run_metadata.json").read_text(encoding="utf-8"))
+    ext_post = json.loads((EXT / "posthoc_holdout_metrics.json").read_text(encoding="utf-8"))
+    xgb_meta = json.loads((XGB / "extended_run_metadata.json").read_text(encoding="utf-8"))
+    ext_c = {r["candidate"]: r for r in read_csv(EXT / "extended_candidates.csv")}
+    xgb_c = {r["candidate"]: r for r in read_csv(XGB / "extended_candidates.csv")}
 
     # ---- numbers --------------------------------------------------------------------------------------------
     obs = audit["snapshot_observed"]
@@ -101,8 +118,39 @@ def main() -> None:
     assert same_costlier + same_cheaper + same_tied == same["n"] and same_cheaper == 0
     per_instance = 10 * audit["snapshot_observed"]["cutoff_seconds"] / hold["n_instances"]
 
+    # ---- extended search ----------------------------------------------------------------------------------------
+    echosen = ext_fz["chosen"]["name"]
+    ec = {k: {f: (float(v) if f not in ("candidate", "family", "label", "params", "seed_dependent") else v) for f, v in r.items()}
+          for k, r in ext_c.items()}
+    prim_names = [c["candidate"] for c in dev["candidates"]]
+    best_prim = min(prim_names, key=lambda k: (ec[k]["val_par10"], ec[k]["order"]))
+    et = ec[echosen]
+    ext_gain = ec[best_prim]["val_par10"] - et["val_par10"]
+    ext_solved_gain = et["val_solved_mean"] - ec[best_prim]["val_solved_mean"]
+    ext_expected_holdout_instances = ext_solved_gain / dev["n_decisions"] * hold["n_instances"]
+    assert ext_fz["holdout_opened_for_this_selection"] is False and "post-hoc" in ext_fz["status"]
+    assert ext_fz["primary_chosen"] == chosen and ext_fz["seeds"] == [meta["seed"] + k for k in range(len(ext_fz["seeds"]))]
+    assert echosen != chosen and not ext_post.get("same_configuration_as_primary") and "POST-HOC" in ext_post["label"]
+    assert ext_gain > 0 and et["val_par10"] == min(r["val_par10"] for r in ec.values())
+    assert et["val_par10_max_over_seeds"] < rf10_range[0], "the winner beats the protocol forest under every measured seed"
+    assert ext_expected_holdout_instances < 1.0, "the development gain is below one holdout instance"
+    pv = ext_post["vs_primary_selector"]
+    assert pv["primary_selector_mean_par10"] == sel["mean_par10"] and pv["paired"]["n"] == hold["n_instances"]
+    assert pv["bootstrap"]["mean_diff_ci"][0] < 0 < pv["bootstrap"]["mean_diff_ci"][1], "the post-hoc difference interval includes zero"
+    assert ext_post["policies"]["sbs"]["mean_par10"] == sbs["mean_par10"] and ext_post["policies"]["vbs"]["mean_par10"] == vbs["mean_par10"]
+    old_ext = sens["older_library_stack_extended_search"]
+    assert old_ext["chosen"] == echosen and sens["primary_stack_extended_search"]["chosen"] == echosen
+    xg = [k for k in xgb_c if k.startswith("xgb")]
+    assert sorted(xg) == ["xgb_depth4_lr05_cpu", "xgb_depth6_lr03_cpu"]
+    assert all(float(xgb_c[k]["val_par10"]) > et["val_par10"] for k in xg), "no XGBoost candidate beats the winner on development"
+    assert ext_meta["accelerator"]["nvidia_smi"] is None and xgb_meta["xgboost_device"] == "cpu"
+    ext_wc = ext_meta["wall_clock_seconds"]
+    xgb_fit = {k: float(xgb_c[k]["fit_seconds_mean_per_fit"]) for k in xg}
+
     run_runs = {r["label"]: r for r in tests["runs"]}
     prim, older = run_runs["primary_stack"], run_runs["older_stack"]
+    withx = run_runs["primary_stack_with_xgboost"]
+    assert withx["skipped"] == 0 and withx["libraries"]["xgboost-cpu"] and prim["skipped"] == 2
     lib = meta["environment"]["libraries"]
     wc = meta["wall_clock_seconds"]
     sel_counts = hold["selection_counts"]
@@ -127,6 +175,15 @@ def main() -> None:
         f"| `{s}` | {sel_counts['selector_chose_all_instances'][s]} | {sel_counts['oracle_unique_best'][s]} | "
         f"{sel_counts['oracle_tied_best'][s]} |" for s in sel_counts["selector_chose_all_instances"])
 
+    ext_rows = "\n".join(
+        f"| {rank} | `{r['candidate']}`{' **(chosen)**' if r['candidate'] == echosen else ''}{' (protocol)' if r['candidate'] in prim_names else ''} | "
+        f"{f2(r['val_par10'])} | {f1(r['val_par10_min_over_seeds'])} to {f1(r['val_par10_max_over_seeds'])} | {r['val_solved_mean']:.1f}/{int(r['val_n'])} | "
+        f"{pct(r['val_gap_closed_to_vbs_pct'])} | {r['fit_seconds_mean_per_fit']:.2f} |"
+        for rank, r in enumerate(sorted(ec.values(), key=lambda r: (round(r["val_par10"], 6), r["order"])), 1))
+    xgb_rows = "\n".join(
+        f"| `{k}` | {f2(float(xgb_c[k]['val_par10']))} | {f1(float(xgb_c[k]['val_par10_min_over_seeds']))} to {f1(float(xgb_c[k]['val_par10_max_over_seeds']))} | "
+        f"{float(xgb_c[k]['val_solved_mean']):.1f}/{int(float(xgb_c[k]['val_n']))} | {xgb_fit[k]:.2f} |" for k in xg)
+
     readme = f"""# SolverMatch: learning to choose the best MaxSAT solver (CPU only)
 
 Algorithm selection on the ASlib scenario **MAXSAT12-PMS** (Partial MaxSAT). A small regression model reads 37
@@ -147,6 +204,12 @@ in {dec['selector_solved_where_sbs_failed']['n']} instances** where the SBS time
 result is sensitive to the scikit-learn version (see [Mixed and negative findings](#mixed-and-negative-findings)).
 Scores are *replays of recorded benchmark runs*; no solver was executed.
 
+**Added later, clearly separate (opt-in, post-hoc):** a wider development-only search
+([details](#extended-search-and-the-optional-gpu-experiment-added-after-the-protocol-result)) found a candidate (`{echosen}`) that is better on the
+development folds ({f2(et['val_par10'])} against {f2(ec[best_prim]['val_par10'])} PAR10 for the best protocol candidate under the same averaging), but on a labelled
+post-hoc second look at fold 10 it is indistinguishable from the frozen model ({f2(ext_post['policies']['selector']['mean_par10'])} against {f2(sel['mean_par10'])} PAR10). The headline above is unchanged.
+A GPU is not part of the method, and the optional XGBoost experiment did not beat that CPU candidate on development.
+
 ## Links
 
 | What | Where |
@@ -158,7 +221,7 @@ Scores are *replays of recorded benchmark runs*; no solver was executed.
 
 The Colab link points at the pull-request branch `{BRANCH}`; after the branch is merged, replace the branch name in the
 URL with `main`. The notebook was executed locally (see [Verification](#verification)); **it has not been opened in Colab by
-the author of this change.** The slide deck is `Algorithm_Selection_MAXSAT.pptx` (12 slides with speaker notes; every number and chart comes from `outputs/`).
+the author of this change.** The slide deck is `Algorithm_Selection_MAXSAT.pptx` ({n_slides} slides with speaker notes; every number and chart comes from `outputs/`).
 
 ## Quick start
 
@@ -166,7 +229,8 @@ the author of this change.** The slide deck is `Algorithm_Selection_MAXSAT.pptx`
 
 1. Open the notebook through the link above (or upload `Algorithm_Selection_MAXSAT_Colab.ipynb` to Colab).
 2. Keep the default CPU runtime (*Runtime → Change runtime type → Hardware accelerator: None*).
-3. *Runtime → Run all.* No GPU, login, Drive mount or path edits are needed. The notebook downloads six small files
+3. *Runtime → Run all.* No GPU, login, Drive mount or path edits are needed (the code is written to the runtime in fourteen short, annotated
+   section cells that a hash check verifies; step 10 is an optional wider search with flags `RUN_EXTENDED_SEARCH`, `XGB_DEVICE` and `POSTHOC_HOLDOUT`). The notebook downloads six small files
    (about {sum(f['bytes'] for f in audit['files'].values()) / 1e6:.1f} MB) from the pinned dataset commit, verifies their SHA-256 hashes, and writes everything under
    `solvermatch_work/`. The last cell zips the outputs and, inside Colab, offers a download.
 
@@ -176,6 +240,15 @@ the author of this change.** The slide deck is `Algorithm_Selection_MAXSAT.pptx`
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt            # numpy, pandas, scikit-learn, matplotlib, pyyaml
 python solvermatch.py run                  # audit, split, develop, freeze, holdout, bundle, demo, figures -> outputs/
+```
+
+Optional extras (neither is needed for the default workflow):
+
+```bash
+python solvermatch.py extend                      # wider development-only search (about {ext_wc['total_so_far']:.0f} s on this machine), writes outputs/extended/
+python solvermatch.py extend --posthoc-holdout    # ...plus ONE labelled post-hoc second look at fold 10
+pip install -r requirements-gpu.txt               # adds xgboost
+python solvermatch.py extend --with-xgboost cpu   # also evaluate the opt-in XGBoost candidates (use `cuda` on a GPU runtime)
 ```
 
 Exact versions used for the recorded results are in `requirements-lock.txt`
@@ -310,6 +383,62 @@ it was not chosen for its outcome. From features alone the selector recommends *
 **This is a poor recommendation** (and the largest single loss against the SBS in the holdout, {f2(hold['failure_analysis']['worst_losses_vs_sbs'][0]['difference_vs_sbs'])} s),
 shown on purpose because it is what the rule produced. In PAR10 terms it is small next to a single timeout.
 
+## Extended search and the optional GPU experiment (added after the protocol result)
+
+**What this is, and what it is not.** After the result above was frozen and scored, a wider search was added on request (the request: a more
+accurate model that can also be trained on a GPU in Colab). It is a separate opt-in command (`python solvermatch.py extend`, notebook step 10) and never rewrites the protocol's
+frozen file or results. **Fold 10 had already been scored once, so everything selected here is a post-hoc selection: the holdout result above
+remains the headline.** The extended selection rule, the seeds and the output folder (`outputs/extended/`, with its own
+`extended_frozen_selection.json`) are fixed before the post-hoc stage runs, and that stage refuses to run unless the primary holdout result exists.
+
+**Search (DEVELOPMENT: folds 1-9 only, pooled out-of-fold, feature-cost-aware PAR10, mean over seeds {', '.join(str(x) for x in ext_fz['seeds'])}).** The four protocol
+candidates plus six: a 300-tree forest, a forest with 300 trees that sees half of the features per split (`mf05`), Extra Trees, boosting with
+half the learning rate and twice the iterations, the average of a forest and a boosting model, and a *hurdle* model (predicted solve probability
+× predicted runtime-if-solved + (1 − probability) × penalty). Candidates that do not depend on the seed are fitted once.
+
+| Rank | Candidate | Mean val PAR10 (s) | Range over seeds | Solved (mean) | Gap to VBS closed | Fit time per fit (s) |
+|---|---|---|---|---|---|---|
+{ext_rows}
+
+* **Winner:** `{echosen}` ({f2(et['val_par10'])} s, {pct(et['val_relative_reduction_vs_sbs_pct'])} below the SBS) against the best protocol candidate `{best_prim}`
+  under the same averaging ({f2(ec[best_prim]['val_par10'])} s): **{f2(ext_gain)} s lower ({pct(100 * ext_gain / ec[best_prim]['val_par10'])})**, about
+  {ext_solved_gain:.1f} more solved instances out of {dev['n_decisions']}. Seed noise does not explain it: its worst seed
+  ({f2(et['val_par10_max_over_seeds'])} s) is below the best of five other seeds for the protocol forest ({f2(rf10_range[0])} s). The same candidate wins with the same score
+  under the older library stack (`outputs/sensitivity.json`: forests and Extra Trees reproduce across the two stacks, boosting does not).
+* **Caveats.** Ten candidates were compared on the same development folds, so the winner's score is optimistic (a winner's curse), and no
+  interval for the development difference was computed. The comparison is exploratory evidence, not a test.
+
+**Post-hoc second look at fold 10 (POST-HOC, not an untouched test).** `{echosen}` was refit on folds 1-9 and replayed once on the same {n} instances
+(`outputs/extended/posthoc_holdout_metrics.json`, labelled in the file):
+
+| Policy | Mean PAR10 (s) | Solved |
+|---|---|---|
+| Frozen protocol selector `{chosen}` (the headline) | {f2(pv['primary_selector_mean_par10'])} | {pv['solved_primary']}/{n} |
+| Post-hoc selector `{echosen}` | {f2(pv['posthoc_selector_mean_par10'])} | {pv['solved_posthoc']}/{n} |
+
+The difference is {pv['difference_posthoc_minus_primary']:+.2f} s PAR10 ({pv['paired']['a_cheaper']} instances cheaper, {pv['paired']['a_costlier']} costlier, {pv['paired']['tied']} tied;
+approximate paired bootstrap interval of the difference [{f2(pv['bootstrap']['mean_diff_ci'][0])}, {f2(pv['bootstrap']['mean_diff_ci'][1])}] s, which includes zero). **The wider search
+did not move the holdout result.** That is also what to expect: the development gain is about {ext_solved_gain:.1f} solved instances in {dev['n_decisions']}, which
+scales to roughly {ext_expected_holdout_instances:.1f} instance in an {n}-instance fold, so this holdout could not have shown it. "No measurable change" is what the data support; it is neither
+evidence of a benefit nor of harm.
+
+**Optional XGBoost / GPU experiment.** `--with-xgboost cpu|cuda` adds two XGBoost candidates (per-solver gradient boosting, installed through
+`requirements-gpu.txt`). What was and was not measured:
+
+| Candidate (run on CPU, development folds 1-9) | Mean val PAR10 (s) | Range over seeds | Solved (mean) | Fit time per fit (s) |
+|---|---|---|---|---|
+{xgb_rows}
+
+* Neither XGBoost candidate beats `{echosen}` on development ({f2(et['val_par10'])} s), and `{echosen}` fits in {et['fit_seconds_mean_per_fit']:.2f} s per fit on the CPU. The
+  models are small ({dev['n_decisions']} development rows, {obs['n_features']} features, {obs['n_solvers']} solvers), so there is no reason to expect a GPU to improve accuracy, and
+  scikit-learn's forests and boosting (the protocol's models) have no GPU path. **Whether `cuda` is faster has not been measured.**
+* **The `cuda` path was never executed on GPU hardware** (this environment has no GPU: `accelerator.nvidia_smi` is null in `outputs/extended/extended_run_metadata.json`). It is code-reviewed and
+  its failure mode is tested: XGBoost silently falls back to the CPU when it cannot find a GPU, which would have mislabelled a CPU run as a GPU run, so the
+  device actually used is verified before and after every fit and the run stops with a clear message otherwise. Trained models are switched to CPU
+  inference before saving, so bundles stay portable.
+* Run time: `extend` took {ext_wc['total_so_far']:.0f} s on {meta['environment']['logical_cpus']} CPUs (the protocol's `run` takes {wc['total_so_far']:.0f} s); the XGBoost experiment run on its own took
+  {xgb_meta['wall_clock_seconds']['total_so_far']:.0f} s.
+
 ## Mixed and negative findings
 
 * **The gain rests on {dec['selector_solved_where_sbs_failed']['n']} instances.** {dec['selector_solved_where_sbs_failed']['n']} of {n} instances account for
@@ -341,6 +470,10 @@ shown on purpose because it is what the rule produced. In PAR10 terms it is smal
 * **Feature overhead never decided an outcome here.** No recorded `ok` run plus its feature cost exceeds the cutoff in this snapshot (largest feature cost
   {f2(audit['feature_cost_summary_seconds']['max'])} s; largest `ok` runtime {f2(audit['max_ok_runtime_seconds'])} s), so the "overhead pushes a success past the cutoff" rule is exercised only by hand-calculated unit tests and a labelled what-if in
   the notebook, not by real data.
+* **The wider search did not improve the holdout.** The best development candidate (`{echosen}`) looked clearly better on folds 1-9 but is within
+  {f2(abs(pv['difference_posthoc_minus_primary']))} s PAR10 of the frozen model on the post-hoc fold-10 look (an interval that includes zero); the holdout is too small and too
+  close to the oracle ({f2(ext_post['policies']['selector']['mean_par10'] - vbs['mean_par10'])} s above the VBS) to resolve a development gain of this size. Fold 10 is no longer untouched for the extended selection.
+* **No GPU benefit is claimed.** The only GPU-capable family (XGBoost) did not beat the CPU winner on development, and its `cuda` path has not been run on a GPU.
 
 ## Verification
 
@@ -348,13 +481,14 @@ Environment for all verification below: **a local clean-virtualenv CPU run on Li
 
 | Check | Result |
 |---|---|
-| Unit tests (`python -m pytest -q tests`), primary stack | {prim['passed']}/{prim['tests']} passed in {prim['wall_clock_seconds']} s |
-| Unit tests, older stack (numpy {older['libraries']['numpy']}, pandas {older['libraries']['pandas']}, scikit-learn {older['libraries']['scikit-learn']}) | {older['passed']}/{older['tests']} passed (`{older['pytest_summary_line']}`) |
-| Independent recomputation from raw ARFF (`scripts/verify_outputs.py`, stdlib only: SBS, VBS, PAR10 per policy, paired counts, development out-of-fold scores, hand cases, schema, bundle hash, CLI reproduction of the demo) | {ver['n_checks'] - ver['n_failed']}/{ver['n_checks']} checks passed |
+| Unit tests (`python -m pytest -q tests`), primary stack, XGBoost not installed | {prim['passed']} passed, {prim['skipped']} skipped (the two XGBoost tests) of {prim['tests']}, in {prim['wall_clock_seconds']} s |
+| Unit tests, primary stack with XGBoost {withx['libraries']['xgboost-cpu']} (CPU build) installed | {withx['passed']}/{withx['tests']} passed |
+| Unit tests, older stack (numpy {older['libraries']['numpy']}, pandas {older['libraries']['pandas']}, scikit-learn {older['libraries']['scikit-learn']}) | {older['passed']} passed, {older['skipped']} skipped of {older['tests']} (`{older['pytest_summary_line']}`) |
+| Independent recomputation from raw ARFF (`scripts/verify_outputs.py`, stdlib only: SBS, VBS, PAR10 per policy, paired counts, development out-of-fold scores, hand cases, schema, bundle hash, CLI reproduction of the demo, and the extended search: seed-mean ranking, the chosen candidate's out-of-fold score and the post-hoc costs recomputed from raw runtimes) | {ver['n_checks'] - ver['n_failed']}/{ver['n_checks']} checks passed |
 | Same checks on the outputs of the isolated notebook run, plus {ver_cmp['n_checks'] - ver['n_checks']} notebook-vs-CLI comparisons | {ver_cmp['n_checks'] - ver_cmp['n_failed']}/{ver_cmp['n_checks']} checks passed |
 | Notebook executed end to end in an empty temporary directory, standard CPU, no project files | {nb_exec['wall_clock_seconds_including_download']} s including download, no error outputs |
 | Bundle save and reload reproduces all {infer['n_rows_compared']} holdout recommendations and costs | yes |
-| Slide deck (12 slides, speaker notes on every slide) rendered to PDF with LibreOffice and inspected slide by slide for overflow and overlap | done; not opened in PowerPoint |
+| Slide deck ({n_slides} slides, speaker notes on every slide) rendered to PDF with LibreOffice and inspected slide by slide for overflow and overlap | done; not opened in PowerPoint |
 
 Hand-calculated PAR10 cases (success, timeout, a success pushed past the cutoff by feature overhead, exact boundary, all-fail,
 SBS/VBS) are unit tests in `tests/test_solvermatch.py`. Leakage checks include a test in which poisoned holdout outcomes leave
@@ -372,6 +506,7 @@ every development result identical. The notebook embeds the repository module by
 | Seed / workers | {meta['seed']} / at most {meta['max_cpu_workers']} |
 | Data revision | `{meta['data_revision']}` (six files hash-checked; hashes in `outputs/audit_summary.json`) |
 | Wall clock, `run` | {wc['total_so_far']:.1f} s total: load and audit {wc['load_and_audit']:.1f} s, development CV {wc['development_cv']:.1f} s, holdout refit and replay {wc['holdout_refit_and_replay']:.2f} s, bundle save/reload {wc['bundle_save_reload']:.2f} s, figures {wc['figures']:.1f} s |
+| Wall clock, `extend --posthoc-holdout` | {ext_wc['total_so_far']:.1f} s total: wider development search {ext_wc['extended_development_cv']:.1f} s, post-hoc refit and replay {ext_wc['extended_holdout_refit_and_replay']:.2f} s |
 | Wall clock, notebook | {nb_exec['wall_clock_seconds_including_download']} s including download |
 | Bundle | {bundle_meta['bundle_file']}, {infer['bundle_bytes'] / 1024:.0f} KiB, sha256 `{infer['bundle_sha256'][:16]}…`; single-row inference median {infer['inference_latency']['single_row_ms_median']:.1f} ms |
 
@@ -388,6 +523,12 @@ reproduced identical metrics and a byte-identical `frozen_selection.json`.
 * The benchmark-family label used for reporting was corrected after the first full run (it initially used a sub-folder
   name); this changed labels only, not any metric.
 * The sensitivity runs (older library stack, seed check) were run after the primary result was frozen and did not change it.
+* The extended search was added after the primary result existed and was scored, at the project owner's request. Its selection used only folds 1-9;
+  the post-hoc fold-10 look was taken once, after the extended selection was written, and its candidate list was not edited afterwards. The candidate list
+  itself was written after the primary fold-10 score was known (it was not tuned on fold 10, but its author knew the protocol selector's holdout result), and the
+  development search was run and inspected on its own before the post-hoc stage was ever executed.
+* While testing the optional `cuda` path on a machine without a GPU, XGBoost 3.x ran the "cuda" candidates on the CPU without an error. The extension
+  therefore checks the device the booster actually used and stops otherwise (unit-tested); no result in this repository came from the unchecked version.
 
 ## Known limits
 
@@ -400,6 +541,8 @@ reproduced identical metrics and a byte-identical `frozen_selection.json`.
 * **Seven of the 37 features are constant on the development folds** ({', '.join(f'`{x}`' for x in eda['constant_features_in_development'][:3])}, …),
   consistent with unit soft-clause weights in this snapshot; trees ignore them.
 * **Single holdout split.** The result is one official fold, not a cross-validated estimate of the whole benchmark.
+* **Extended-search selections are exploratory.** More candidates compared on the same development folds inflate the winner's score, and fold 10 has already been used once.
+  A cleaner test would need data the project has not seen (other folds of a different scenario or new instances).
 * **Feature cost** is the recorded cost of the `group_basics` step on the benchmark's machine, not the cost of running a feature extractor
   on your instance.
 
@@ -407,10 +550,10 @@ reproduced identical metrics and a byte-identical `frozen_selection.json`.
 
 | Path | Purpose |
 |---|---|
-| `solvermatch.py` | Single module: ARFF parsing, audit, split, scoring, models, bundle, figures, CLI (`run`, `audit`, `recommend`, `reveal`) |
-| `Algorithm_Selection_MAXSAT_Colab.ipynb` | Executed Colab notebook (inlines the module; outputs kept) |
+| `solvermatch.py` | Single module: ARFF parsing, audit, split, scoring, models, bundle, figures, CLI (`run`, `audit`, `extend`, `recommend`, `reveal`) |
+| `Algorithm_Selection_MAXSAT_Colab.ipynb` | Executed Colab notebook (writes the module in 14 annotated section cells; outputs kept) |
 | `Algorithm_Selection_MAXSAT.pptx` | Presentation with speaker notes (built from `outputs/`) |
-| `requirements.txt`, `requirements-dev.txt`, `requirements-lock.txt` | Minimal, development and exact pinned dependencies |
+| `requirements.txt`, `requirements-dev.txt`, `requirements-lock.txt`, `requirements-gpu.txt` | Minimal, development, exact pinned, and optional XGBoost dependencies |
 | `tests/test_solvermatch.py` | Unit and real-data tests |
 | `scripts/` | `verify_outputs.py` (independent recomputation), `build_notebook.py`, `execute_notebook.py`, `build_readme.py`, `build_deck.py`, `record_tests.py`, `summarize_sensitivity.py` |
 | `outputs/audit_summary.json`, `split_manifest.csv/.json` | Data audit and the frozen split |
@@ -421,6 +564,8 @@ reproduced identical metrics and a byte-identical `frozen_selection.json`.
 | `outputs/selector_bundle.joblib`, `selector_bundle.meta.json`, `inference_check.json` | Deployable pipeline, ordered schema and version metadata, reload check |
 | `outputs/demo_recommendation.json`, `demo_reveal.json` | Demo recommendation and (separate) ground-truth reveal |
 | `outputs/run_metadata.json`, `sensitivity.json`, `test_report.json`, `verification*.json` | Environment, timing, sensitivity, test and verification records |
+| `outputs/extended/` | Opt-in wider search: candidate table, per-seed scores, chosen candidate's out-of-fold decisions, its own frozen file, the labelled post-hoc fold-10 result and per-instance costs, run metadata (the 7 MB `extended_selector_bundle.joblib` is git-ignored; `extend --posthoc-holdout` recreates it) |
+| `outputs/extended_xgboost_cpu/` | The same search with the two XGBoost candidates on CPU (development only) |
 | `outputs/figures/` | Six PNG figures |
 
 ## Future work
