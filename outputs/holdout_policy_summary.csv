@@ -1,0 +1,5 @@
+key,policy,n,mean_par10,solved,solved_rate,median_time_solved,median_time_solved_n,overhead_total_seconds
+sbs,SBS = qmaxsat0.21g2comp (zero feature overhead),87,7056.630804597698,58,0.6666666666666666,2.425,58,0.0
+selector,Selector rf_depth10_leaf4 (pays feature cost),87,5842.6305747126435,63,0.7241379310344828,1.52,63,26.120000000000008
+selector_solver_only,"Selector, solver time only (sensitivity)",87,5842.6006896551735,63,0.7241379310344828,1.52,63,0.0
+vbs,VBS oracle (zero feature overhead),87,5610.772183908047,64,0.735632183908046,0.75,64,0.0

@@ -1,0 +1,146 @@
+{
+  "label": "DEVELOPMENT folds 1-9 only (789 instances); fold 10 is not used here",
+  "n_instances": 789,
+  "dev_sbs_all_development": "qmaxsat0.21g2comp",
+  "instances_no_solver_succeeds": 106,
+  "instances_with_a_unique_best_solver": 566,
+  "instances_with_tied_best_solvers": 117,
+  "solvers_that_are_uniquely_best_somewhere": 6,
+  "solvable_instances_where_sbs_is_not_a_best_solver": 418,
+  "solvable_instances": 683,
+  "solvers": [
+    {
+      "solver": "DSWPM1_924",
+      "solved": 374,
+      "n": 789,
+      "solved_rate": 0.4740177439797212,
+      "failure_rate": 0.5259822560202788,
+      "mean_par10": 11127.563713561469,
+      "median_runtime_when_solved": 9.629999999999999,
+      "median_runtime_when_solved_n": 374,
+      "unique_best_instances": 66,
+      "tied_best_instances": 10
+    },
+    {
+      "solver": "akmaxsat",
+      "solved": 344,
+      "n": 789,
+      "solved_rate": 0.43599493029150826,
+      "failure_rate": 0.5640050697084917,
+      "mean_par10": 11891.019949302916,
+      "median_runtime_when_solved": 1.03,
+      "median_runtime_when_solved_n": 344,
+      "unique_best_instances": 40,
+      "tied_best_instances": 86
+    },
+    {
+      "solver": "akmaxsat_ls",
+      "solved": 344,
+      "n": 789,
+      "solved_rate": 0.43599493029150826,
+      "failure_rate": 0.5640050697084917,
+      "mean_par10": 11891.038136882129,
+      "median_runtime_when_solved": 1.04,
+      "median_runtime_when_solved_n": 344,
+      "unique_best_instances": 53,
+      "tied_best_instances": 89
+    },
+    {
+      "solver": "pwbo2.1",
+      "solved": 543,
+      "n": 789,
+      "solved_rate": 0.688212927756654,
+      "failure_rate": 0.311787072243346,
+      "mean_par10": 6593.774689480356,
+      "median_runtime_when_solved": 7.62,
+      "median_runtime_when_solved_n": 543,
+      "unique_best_instances": 20,
+      "tied_best_instances": 7
+    },
+    {
+      "solver": "qmaxsat0.21comp",
+      "solved": 607,
+      "n": 789,
+      "solved_rate": 0.7693282636248415,
+      "failure_rate": 0.23067173637515848,
+      "mean_par10": 4913.68062103929,
+      "median_runtime_when_solved": 5.81,
+      "median_runtime_when_solved_n": 607,
+      "unique_best_instances": 152,
+      "tied_best_instances": 36
+    },
+    {
+      "solver": "qmaxsat0.21g2comp",
+      "solved": 616,
+      "n": 789,
+      "solved_rate": 0.7807351077313055,
+      "failure_rate": 0.2192648922686945,
+      "mean_par10": 4654.5809632446135,
+      "median_runtime_when_solved": 4.045,
+      "median_runtime_when_solved_n": 616,
+      "unique_best_instances": 235,
+      "tied_best_instances": 30
+    }
+  ],
+  "constant_features_in_development": [
+    "soft_mean",
+    "soft_std",
+    "soft_min",
+    "soft_max",
+    "pnr_cls_min",
+    "pnr_cls_max",
+    "pnr_cls_spread"
+  ],
+  "constant_feature_note": "7 of the 37 features never vary on the development folds (consistent with unit soft-clause weights); trees ignore them",
+  "contrast_pair": {
+    "label": "ILLUSTRATIVE (development folds, fixed rule)",
+    "instances": [
+      {
+        "instance_id": "benchmarks/pms_crafted/frb/frb25-13-5.partial.wcnf",
+        "family": "frb",
+        "best_solver": "qmaxsat0.21g2comp",
+        "runtimes": {
+          "DSWPM1_924": 2100.0,
+          "akmaxsat": 2100.0,
+          "akmaxsat_ls": 2100.0,
+          "pwbo2.1": 73.67,
+          "qmaxsat0.21comp": 7.92,
+          "qmaxsat0.21g2comp": 2.63
+        },
+        "status": {
+          "DSWPM1_924": "timeout",
+          "akmaxsat": "timeout",
+          "akmaxsat_ls": "timeout",
+          "pwbo2.1": "ok",
+          "qmaxsat0.21comp": "ok",
+          "qmaxsat0.21g2comp": "ok"
+        },
+        "numVars": 325.0,
+        "numClauses": 10833.0
+      },
+      {
+        "instance_id": "benchmarks/pms_crafted/maxclicque/structured/c-fat200-1.clq.wcnf",
+        "family": "maxclicque",
+        "best_solver": "qmaxsat0.21comp",
+        "runtimes": {
+          "DSWPM1_924": 2100.0,
+          "akmaxsat": 0.15,
+          "akmaxsat_ls": 0.15,
+          "pwbo2.1": 0.4,
+          "qmaxsat0.21comp": 0.07,
+          "qmaxsat0.21g2comp": 0.33
+        },
+        "status": {
+          "DSWPM1_924": "timeout",
+          "akmaxsat": "ok",
+          "akmaxsat_ls": "ok",
+          "pwbo2.1": "ok",
+          "qmaxsat0.21comp": "ok",
+          "qmaxsat0.21g2comp": "ok"
+        },
+        "numVars": 200.0,
+        "numClauses": 18566.0
+      }
+    ]
+  }
+}

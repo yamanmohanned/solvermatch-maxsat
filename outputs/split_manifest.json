@@ -1,0 +1,11 @@
+{
+  "rule": "fold 10 = locked holdout; folds 1-9 -> development partition (fold-1) % 3",
+  "n_development": 789,
+  "n_holdout": 87,
+  "partition_sizes": {
+    "0": 262,
+    "1": 264,
+    "2": 263
+  },
+  "manifest_sha256": "1eca0a66241a39445bf3998b756587fdf02d37156856c140f5cc04c1a4bc08bc"
+}

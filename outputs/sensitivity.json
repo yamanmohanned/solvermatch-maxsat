@@ -1,0 +1,361 @@
+{
+  "label": "SENSITIVITY CHECKS run after the primary result was frozen; they did not change it",
+  "primary_run": {
+    "libraries": {
+      "python": "3.13.18",
+      "numpy": "2.5.5",
+      "pandas": "3.1.2",
+      "sklearn": "1.10.0",
+      "scipy": "1.18.1",
+      "joblib": "1.6.0",
+      "threadpoolctl": "3.8.0",
+      "matplotlib": "3.11.2",
+      "yaml": "6.0.5"
+    },
+    "development_validation_par10": {
+      "rf_depth6_leaf8": 3231.54,
+      "rf_depth10_leaf4": 3204.1,
+      "hgb_leaves8_leaf20": 3210.06,
+      "hgb_leaves12_leaf12": 3260.29
+    },
+    "frozen_choice": "rf_depth10_leaf4",
+    "holdout": {
+      "label": "FINAL HOLDOUT under this library stack (a repeat of the protocol, not a new selection)",
+      "sbs_par10": 7056.630804597698,
+      "selector_par10": 5842.6305747126435,
+      "vbs_par10": 5610.772183908047,
+      "selector_solved": 63,
+      "sbs_solved": 58,
+      "relative_reduction_vs_sbs_pct": 17.203680672851437,
+      "bootstrap_relative_reduction_ci_pct": [
+        4.374080229618237,
+        31.920645637502858
+      ]
+    }
+  },
+  "development_seed_check": {
+    "label": "DEVELOPMENT ONLY (folds 1-9, out-of-fold); fold 10 not read",
+    "note": "histogram boosting is deterministic here, so only the forests change with the seed",
+    "runs": [
+      {
+        "seed": 1,
+        "chosen": "rf_depth6_leaf8",
+        "val_par10": {
+          "rf_depth6_leaf8": 3178.88,
+          "rf_depth10_leaf4": 3234.43,
+          "hgb_leaves8_leaf20": 3210.06,
+          "hgb_leaves12_leaf12": 3260.29
+        }
+      },
+      {
+        "seed": 2,
+        "chosen": "rf_depth10_leaf4",
+        "val_par10": {
+          "rf_depth6_leaf8": 3232.49,
+          "rf_depth10_leaf4": 3204.76,
+          "hgb_leaves8_leaf20": 3210.06,
+          "hgb_leaves12_leaf12": 3260.29
+        }
+      },
+      {
+        "seed": 3,
+        "chosen": "rf_depth10_leaf4",
+        "val_par10": {
+          "rf_depth6_leaf8": 3232.65,
+          "rf_depth10_leaf4": 3152.03,
+          "hgb_leaves8_leaf20": 3210.06,
+          "hgb_leaves12_leaf12": 3260.29
+        }
+      },
+      {
+        "seed": 4,
+        "chosen": "rf_depth10_leaf4",
+        "val_par10": {
+          "rf_depth6_leaf8": 3237.63,
+          "rf_depth10_leaf4": 3103.1,
+          "hgb_leaves8_leaf20": 3210.06,
+          "hgb_leaves12_leaf12": 3260.29
+        }
+      },
+      {
+        "seed": 5,
+        "chosen": "rf_depth10_leaf4",
+        "val_par10": {
+          "rf_depth6_leaf8": 3202.25,
+          "rf_depth10_leaf4": 3151.29,
+          "hgb_leaves8_leaf20": 3210.06,
+          "hgb_leaves12_leaf12": 3260.29
+        }
+      }
+    ],
+    "val_par10_range_over_seeds": {
+      "rf_depth6_leaf8": [
+        3178.88,
+        3237.63
+      ],
+      "rf_depth10_leaf4": [
+        3103.1,
+        3234.43
+      ],
+      "hgb_leaves8_leaf20": [
+        3210.06,
+        3210.06
+      ],
+      "hgb_leaves12_leaf12": [
+        3260.29,
+        3260.29
+      ]
+    },
+    "choices": {
+      "rf_depth6_leaf8": 1,
+      "rf_depth10_leaf4": 4,
+      "hgb_leaves8_leaf20": 0,
+      "hgb_leaves12_leaf12": 0
+    }
+  },
+  "older_library_stack_run": {
+    "libraries": {
+      "python": "3.13.18",
+      "numpy": "2.1.3",
+      "pandas": "2.2.3",
+      "sklearn": "1.6.1",
+      "scipy": "1.18.1",
+      "joblib": "1.6.0",
+      "threadpoolctl": "3.8.0",
+      "matplotlib": "3.9.4",
+      "yaml": "6.0.2"
+    },
+    "development_validation_par10": {
+      "rf_depth6_leaf8": 3231.52,
+      "rf_depth10_leaf4": 3204.1,
+      "hgb_leaves8_leaf20": 3186.37,
+      "hgb_leaves12_leaf12": 3214.81
+    },
+    "frozen_choice": "hgb_leaves8_leaf20",
+    "holdout": {
+      "label": "FINAL HOLDOUT under this library stack (a repeat of the protocol, not a new selection)",
+      "sbs_par10": 7056.630804597698,
+      "selector_par10": 6079.7478160919545,
+      "vbs_par10": 5610.772183908047,
+      "selector_solved": 62,
+      "sbs_solved": 58,
+      "relative_reduction_vs_sbs_pct": 13.843475952706248,
+      "bootstrap_relative_reduction_ci_pct": [
+        3.278220808644909,
+        27.44559261524808
+      ]
+    }
+  },
+  "older_library_stack_extended_search": {
+    "label": "DEVELOPMENT ONLY (extended search, folds 1-9, mean over seeds) under this library stack; fold 10 not read",
+    "libraries": {
+      "python": "3.13.18",
+      "numpy": "2.1.3",
+      "pandas": "2.2.3",
+      "sklearn": "1.6.1",
+      "scipy": "1.18.1",
+      "joblib": "1.6.0",
+      "threadpoolctl": "3.8.0",
+      "matplotlib": "3.9.4",
+      "yaml": "6.0.2"
+    },
+    "seeds": [
+      42,
+      43,
+      44
+    ],
+    "chosen": "et_depth14_leaf2_t300",
+    "ranking": [
+      {
+        "candidate": "et_depth14_leaf2_t300",
+        "val_par10": 3023.29,
+        "range_over_seeds": [
+          3014.11,
+          3040.94
+        ]
+      },
+      {
+        "candidate": "hurdle_rf_depth10_leaf4",
+        "val_par10": 3076.14,
+        "range_over_seeds": [
+          3066.58,
+          3093.18
+        ]
+      },
+      {
+        "candidate": "rf_depth14_leaf2_mf05_t300",
+        "val_par10": 3102.78,
+        "range_over_seeds": [
+          3069.37,
+          3120.64
+        ]
+      },
+      {
+        "candidate": "ens_rf10_t300_hgb8_leaf20",
+        "val_par10": 3151.43,
+        "range_over_seeds": [
+          3150.95,
+          3151.83
+        ]
+      },
+      {
+        "candidate": "hgb_leaves8_leaf20",
+        "val_par10": 3186.37,
+        "range_over_seeds": [
+          3186.37,
+          3186.37
+        ]
+      },
+      {
+        "candidate": "rf_depth10_leaf4",
+        "val_par10": 3195.5,
+        "range_over_seeds": [
+          3178.83,
+          3204.1
+        ]
+      },
+      {
+        "candidate": "rf_depth10_leaf4_t300",
+        "val_par10": 3196.44,
+        "range_over_seeds": [
+          3179.8,
+          3205.38
+        ]
+      },
+      {
+        "candidate": "hgb_leaves12_leaf12",
+        "val_par10": 3214.81,
+        "range_over_seeds": [
+          3214.81,
+          3214.81
+        ]
+      },
+      {
+        "candidate": "rf_depth6_leaf8",
+        "val_par10": 3259.5,
+        "range_over_seeds": [
+          3207.54,
+          3339.45
+        ]
+      },
+      {
+        "candidate": "hgb_leaves8_leaf20_lr05",
+        "val_par10": 3264.5,
+        "range_over_seeds": [
+          3264.5,
+          3264.5
+        ]
+      }
+    ],
+    "best_protocol_candidate_under_same_averaging": {
+      "candidate": "hgb_leaves8_leaf20",
+      "val_par10": 3186.37
+    }
+  },
+  "primary_stack_extended_search": {
+    "label": "DEVELOPMENT ONLY (extended search, folds 1-9, mean over seeds) under this library stack; fold 10 not read",
+    "libraries": {
+      "python": "3.13.18",
+      "numpy": "2.5.5",
+      "pandas": "3.1.2",
+      "sklearn": "1.10.0",
+      "scipy": "1.18.1",
+      "joblib": "1.6.0",
+      "threadpoolctl": "3.8.0",
+      "matplotlib": "3.11.2",
+      "yaml": "6.0.5"
+    },
+    "seeds": [
+      42,
+      43,
+      44
+    ],
+    "chosen": "et_depth14_leaf2_t300",
+    "ranking": [
+      {
+        "candidate": "et_depth14_leaf2_t300",
+        "val_par10": 3023.29,
+        "range_over_seeds": [
+          3014.11,
+          3040.94
+        ]
+      },
+      {
+        "candidate": "hurdle_rf_depth10_leaf4",
+        "val_par10": 3067.45,
+        "range_over_seeds": [
+          3040.61,
+          3093.18
+        ]
+      },
+      {
+        "candidate": "rf_depth14_leaf2_mf05_t300",
+        "val_par10": 3102.24,
+        "range_over_seeds": [
+          3091.93,
+          3120.41
+        ]
+      },
+      {
+        "candidate": "ens_rf10_t300_hgb8_leaf20",
+        "val_par10": 3152.18,
+        "range_over_seeds": [
+          3151.9,
+          3152.68
+        ]
+      },
+      {
+        "candidate": "hgb_leaves8_leaf20_lr05",
+        "val_par10": 3160.5,
+        "range_over_seeds": [
+          3160.5,
+          3160.5
+        ]
+      },
+      {
+        "candidate": "rf_depth10_leaf4",
+        "val_par10": 3195.55,
+        "range_over_seeds": [
+          3178.83,
+          3204.1
+        ]
+      },
+      {
+        "candidate": "rf_depth10_leaf4_t300",
+        "val_par10": 3205.23,
+        "range_over_seeds": [
+          3179.8,
+          3230.5
+        ]
+      },
+      {
+        "candidate": "hgb_leaves8_leaf20",
+        "val_par10": 3210.06,
+        "range_over_seeds": [
+          3210.06,
+          3210.06
+        ]
+      },
+      {
+        "candidate": "rf_depth6_leaf8",
+        "val_par10": 3259.51,
+        "range_over_seeds": [
+          3207.54,
+          3339.45
+        ]
+      },
+      {
+        "candidate": "hgb_leaves12_leaf12",
+        "val_par10": 3260.29,
+        "range_over_seeds": [
+          3260.29,
+          3260.29
+        ]
+      }
+    ],
+    "best_protocol_candidate_under_same_averaging": {
+      "candidate": "rf_depth10_leaf4",
+      "val_par10": 3195.55
+    }
+  }
+}

@@ -1,0 +1,108 @@
+{
+  "status": "FROZEN before any fold-10 outcome was scored",
+  "selection_rule": "lowest pooled out-of-fold, feature-cost-aware mean PAR10 over folds 1-9; exact ties (6 decimals) go to the earlier, lower-capacity candidate",
+  "chosen": {
+    "name": "rf_depth10_leaf4",
+    "family": "rf",
+    "params": {
+      "n_estimators": 96,
+      "max_depth": 10,
+      "min_samples_leaf": 4
+    },
+    "order": 1,
+    "label": "Random Forest (96 trees, max_depth=10, min_leaf=4)"
+  },
+  "ranking": [
+    {
+      "rank": 1,
+      "candidate": "rf_depth10_leaf4",
+      "family": "rf",
+      "val_par10": 3204.1012420785805,
+      "val_solved": 670,
+      "train_par10": 2915.5255893536128,
+      "gap_val_minus_train": 288.57565272496777
+    },
+    {
+      "rank": 2,
+      "candidate": "hgb_leaves8_leaf20",
+      "family": "hgb",
+      "val_par10": 3210.0587452471477,
+      "val_solved": 670,
+      "train_par10": 2879.7906337135614,
+      "gap_val_minus_train": 330.2681115335863
+    },
+    {
+      "rank": 3,
+      "candidate": "rf_depth6_leaf8",
+      "family": "rf",
+      "val_par10": 3231.536172370089,
+      "val_solved": 669,
+      "train_par10": 2993.9550443599496,
+      "gap_val_minus_train": 237.5811280101393
+    },
+    {
+      "rank": 4,
+      "candidate": "hgb_leaves12_leaf12",
+      "family": "hgb",
+      "val_par10": 3260.287224334601,
+      "val_solved": 668,
+      "train_par10": 2872.544632446134,
+      "gap_val_minus_train": 387.7425918884669
+    }
+  ],
+  "candidates_considered": [
+    {
+      "name": "rf_depth6_leaf8",
+      "family": "rf",
+      "params": {
+        "n_estimators": 96,
+        "max_depth": 6,
+        "min_samples_leaf": 8
+      }
+    },
+    {
+      "name": "rf_depth10_leaf4",
+      "family": "rf",
+      "params": {
+        "n_estimators": 96,
+        "max_depth": 10,
+        "min_samples_leaf": 4
+      }
+    },
+    {
+      "name": "hgb_leaves8_leaf20",
+      "family": "hgb",
+      "params": {
+        "max_iter": 65,
+        "learning_rate": 0.1,
+        "max_leaf_nodes": 8,
+        "min_samples_leaf": 20
+      }
+    },
+    {
+      "name": "hgb_leaves12_leaf12",
+      "family": "hgb",
+      "params": {
+        "max_iter": 65,
+        "learning_rate": 0.1,
+        "max_leaf_nodes": 12,
+        "min_samples_leaf": 12
+      }
+    }
+  ],
+  "decision_rules": {
+    "target": "raw PAR10 penalised cost per solver",
+    "prediction_bounds": [
+      0.0,
+      21000.0
+    ],
+    "prediction_bounds_note": "predictions are clipped to [0, 10 x cutoff] penalised seconds",
+    "decision": "argmin of predicted cost; ties -> lower training PAR10, then name",
+    "fallback": "training-selected SBS when fewer than 50% of the 37 features are finite or extraction failed",
+    "seed": 42
+  },
+  "execution_mode": "full protocol",
+  "split_manifest_sha256": "1eca0a66241a39445bf3998b756587fdf02d37156856c140f5cc04c1a4bc08bc",
+  "holdout_fold": 10,
+  "holdout_opened": false
+}

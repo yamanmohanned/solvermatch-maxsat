@@ -1,0 +1,165 @@
+{
+  "label": "DEVELOPMENT: pooled out-of-fold results on folds 1-9 (selection evidence, not the final result)",
+  "execution_mode": "full protocol",
+  "seed": 42,
+  "n_decisions": 789,
+  "folds": "1-9 grouped by (fold-1) % 3",
+  "references": {
+    "sbs": {
+      "policy": "SBS (selected inside each training split)",
+      "n": 789,
+      "mean_par10": 4654.5809632446135,
+      "solved": 616,
+      "solved_rate": 0.7807351077313055,
+      "median_time_solved": 4.045,
+      "median_time_solved_n": 616,
+      "overhead_total_seconds": 0.0,
+      "train_mean_par10": 4654.5809632446135,
+      "per_partition_sbs": {
+        "0": "qmaxsat0.21g2comp",
+        "1": "qmaxsat0.21g2comp",
+        "2": "qmaxsat0.21g2comp"
+      }
+    },
+    "vbs": {
+      "policy": "VBS (retrospective oracle)",
+      "n": 789,
+      "mean_par10": 2853.386349809886,
+      "solved": 683,
+      "solved_rate": 0.8656527249683144,
+      "median_time_solved": 1.42,
+      "median_time_solved_n": 683,
+      "overhead_total_seconds": 0.0,
+      "train_mean_par10": 2853.386349809886
+    }
+  },
+  "candidates": [
+    {
+      "candidate": "rf_depth6_leaf8",
+      "family": "rf",
+      "label": "Random Forest (96 trees, max_depth=6, min_leaf=8)",
+      "order": 0,
+      "params": "{\"max_depth\": 6, \"min_samples_leaf\": 8, \"n_estimators\": 96}",
+      "val_par10": 3231.536172370089,
+      "val_solved": 669,
+      "val_n": 789,
+      "val_par10_solver_only": 3231.4225221799747,
+      "val_fallbacks": 0,
+      "train_par10": 2993.9550443599496,
+      "train_solved": 1356,
+      "train_n": 1578,
+      "gap_val_minus_train": 237.5811280101393,
+      "val_rmse": 5615.938038262576,
+      "val_mae": 3331.5089442899202,
+      "train_rmse": 4607.293277323365,
+      "train_mae": 2743.0734785543273,
+      "fit_seconds_total": 0.4882614459997967,
+      "fit_seconds_mean": 0.16275381533326558,
+      "predict_seconds_total": 0.06957728700012922,
+      "val_relative_reduction_vs_sbs_pct": 30.57299469300775,
+      "val_gap_closed_to_vbs_pct": 79.00560995798766
+    },
+    {
+      "candidate": "rf_depth10_leaf4",
+      "family": "rf",
+      "label": "Random Forest (96 trees, max_depth=10, min_leaf=4)",
+      "order": 1,
+      "params": "{\"max_depth\": 10, \"min_samples_leaf\": 4, \"n_estimators\": 96}",
+      "val_par10": 3204.1012420785805,
+      "val_solved": 670,
+      "val_n": 789,
+      "val_par10_solver_only": 3203.9866666666667,
+      "val_fallbacks": 0,
+      "train_par10": 2915.5255893536128,
+      "train_solved": 1362,
+      "train_n": 1578,
+      "gap_val_minus_train": 288.57565272496777,
+      "val_rmse": 5164.965606180881,
+      "val_mae": 2748.0193809055895,
+      "train_rmse": 3644.6213712616423,
+      "train_mae": 1910.5322966203173,
+      "fit_seconds_total": 0.5251978320000035,
+      "fit_seconds_mean": 0.17506594400000117,
+      "predict_seconds_total": 0.08192216299971733,
+      "val_relative_reduction_vs_sbs_pct": 31.162412526925582,
+      "val_gap_closed_to_vbs_pct": 80.52876187543606
+    },
+    {
+      "candidate": "hgb_leaves8_leaf20",
+      "family": "hgb",
+      "label": "Hist. Gradient Boosting (65 iters, lr=0.1, leaves=8, min_leaf=20)",
+      "order": 2,
+      "params": "{\"learning_rate\": 0.1, \"max_iter\": 65, \"max_leaf_nodes\": 8, \"min_samples_leaf\": 20}",
+      "val_par10": 3210.0587452471477,
+      "val_solved": 670,
+      "val_n": 789,
+      "val_par10_solver_only": 3209.9436375158425,
+      "val_fallbacks": 0,
+      "train_par10": 2879.7906337135614,
+      "train_solved": 1365,
+      "train_n": 1578,
+      "gap_val_minus_train": 330.2681115335863,
+      "val_rmse": 4936.851917061736,
+      "val_mae": 2474.9401026197793,
+      "train_rmse": 2971.9807656415514,
+      "train_mae": 1445.6116410484135,
+      "fit_seconds_total": 0.9991228599999431,
+      "fit_seconds_mean": 0.33304095333331435,
+      "predict_seconds_total": 0.07890552900016701,
+      "val_relative_reduction_vs_sbs_pct": 31.034420271218544,
+      "val_gap_closed_to_vbs_pct": 80.19800898931639
+    },
+    {
+      "candidate": "hgb_leaves12_leaf12",
+      "family": "hgb",
+      "label": "Hist. Gradient Boosting (65 iters, lr=0.1, leaves=12, min_leaf=12)",
+      "order": 3,
+      "params": "{\"learning_rate\": 0.1, \"max_iter\": 65, \"max_leaf_nodes\": 12, \"min_samples_leaf\": 12}",
+      "val_par10": 3260.287224334601,
+      "val_solved": 668,
+      "val_n": 789,
+      "val_par10_solver_only": 3260.1729911280104,
+      "val_fallbacks": 0,
+      "train_par10": 2872.544632446134,
+      "train_solved": 1366,
+      "train_n": 1578,
+      "gap_val_minus_train": 387.7425918884669,
+      "val_rmse": 4817.070865742269,
+      "val_mae": 2260.3047063435956,
+      "train_rmse": 2190.19424471647,
+      "train_mae": 961.9884698153279,
+      "fit_seconds_total": 1.3234519289999298,
+      "fit_seconds_mean": 0.4411506429999766,
+      "predict_seconds_total": 0.08522781800002122,
+      "val_relative_reduction_vs_sbs_pct": 29.955301023232792,
+      "val_gap_closed_to_vbs_pct": 77.40938866407171
+    }
+  ],
+  "ranking": [
+    {
+      "rank": 1,
+      "candidate": "rf_depth10_leaf4",
+      "val_par10": 3204.1012420785805
+    },
+    {
+      "rank": 2,
+      "candidate": "hgb_leaves8_leaf20",
+      "val_par10": 3210.0587452471477
+    },
+    {
+      "rank": 3,
+      "candidate": "rf_depth6_leaf8",
+      "val_par10": 3231.536172370089
+    },
+    {
+      "rank": 4,
+      "candidate": "hgb_leaves12_leaf12",
+      "val_par10": 3260.287224334601
+    }
+  ],
+  "chosen": {
+    "name": "rf_depth10_leaf4",
+    "label": "Random Forest (96 trees, max_depth=10, min_leaf=4)"
+  },
+  "cv_wall_clock_seconds": 4.3702573139999
+}

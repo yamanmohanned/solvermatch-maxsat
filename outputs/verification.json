@@ -1,0 +1,364 @@
+{
+  "description": "Independent recomputation from the raw ARFF files (standard library only)",
+  "n_checks": 71,
+  "n_failed": 0,
+  "checks": [
+    {
+      "name": "description.txt cutoff is 2100",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "snapshot: 876 instances, 6 solvers, 5256 runs",
+      "passed": true,
+      "detail": "876 / 6 / 5256"
+    },
+    {
+      "name": "snapshot: 3091 ok + 2165 timeouts",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "every instance-solver pair recorded exactly once",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "129 instances unsolved by every solver are kept in the data",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "manifest holdout == raw fold 10",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "manifest development == raw folds 1-9",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "every instance appears exactly once in the manifest",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "development partition == (fold - 1) % 3",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "manifest sha256 matches the recorded value",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "holdout metrics reference the sha256 of the frozen selection file",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "frozen file written before holdout metrics (mtime order)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "frozen config equals the config evaluated on the holdout",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "frozen rank 1 has the lowest validation PAR10",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "SBS recomputed on the 789 development instances",
+      "passed": true,
+      "detail": "qmaxsat0.21g2comp: 4654.58"
+    },
+    {
+      "name": "per-instance CSV covers exactly the 87 holdout instances",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "row-level costs in the CSV equal the by-hand costs",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "holdout mean PAR10: SBS",
+      "passed": true,
+      "detail": "7056.6308"
+    },
+    {
+      "name": "holdout mean PAR10: selector (with feature cost)",
+      "passed": true,
+      "detail": "5842.6306"
+    },
+    {
+      "name": "holdout mean PAR10: selector (solver only)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "holdout mean PAR10: VBS",
+      "passed": true,
+      "detail": "5610.7722"
+    },
+    {
+      "name": "solved counts (selector / SBS / VBS)",
+      "passed": true,
+      "detail": "{'sel': 63, 'sbs': 58, 'vbs': 64}"
+    },
+    {
+      "name": "relative reduction formula",
+      "passed": true,
+      "detail": "17.204%"
+    },
+    {
+      "name": "paired counts (cheaper / costlier / tied)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "selector never beats the oracle on any instance",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "all-fail holdout instances cost exactly the penalty for every policy",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "development: 789 out-of-fold decisions, each development instance once",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "development: chosen candidate's validation PAR10 recomputed",
+      "passed": true,
+      "detail": "3204.1012"
+    },
+    {
+      "name": "development: pooled SBS PAR10 uses each partition's own training-selected solver",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "development: per-partition SBS recomputed from the training partitions",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "development: VBS PAR10 recomputed",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "hand case: success 100 s + 0.05 s features -> 100.05",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "hand case: timeout -> 21,000 (feature cost not stacked)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "hand case: 2095 s success + 10 s features = 2105 > 2100 -> 21,000",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "hand case: same run with a fixed solver (no overhead) -> 2095",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "hand case: 2090 + 10 = 2100 sits exactly on the budget -> solved",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "real data: no ok run is pushed past the cutoff by its feature cost",
+      "passed": true,
+      "detail": "the overhead-past-cutoff case is therefore covered by the hand case/unit test, not by an observed instance"
+    },
+    {
+      "name": "bundle schema == the 37 allowlisted features, in order",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "no identifier, fold, solver, status or cost column is a model input",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "bundle sha256 matches its sidecar",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "reload reproduced every holdout recommendation and predicted cost",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "demo instance is the first holdout id in sorted order (chosen before outcomes)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "CLI by instance id == recorded demo recommendation",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "CLI from a raw feature vector == recorded demo recommendation",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "reveal matches raw runs for the demo instance",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "reveal's recommended-solver cost equals the by-hand cost",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "extended: seeds recorded in the frozen file are consecutive from the run seed",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "extended: split manifest hash equals the primary one",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "extended: records the sha256 of the unchanged primary frozen file",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "extended: its frozen file states that fold 10 was not opened for this selection",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "extended: every candidate's ranking score is the mean over the seeds' per-seed scores",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "extended: the chosen candidate has the lowest mean validation PAR10 (ties to the earlier candidate)",
+      "passed": true,
+      "detail": "et_depth14_leaf2_t300: 3023.2914"
+    },
+    {
+      "name": "extended: the four protocol candidates are included, unchanged",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "extended: the protocol candidates reproduce their primary development scores at the first seed",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "extended: 789 out-of-fold decisions of the chosen candidate, each development instance once",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "extended: chosen candidate's first-seed validation PAR10 recomputed from raw runtimes",
+      "passed": true,
+      "detail": "3014.1068"
+    },
+    {
+      "name": "extended: no decision uses an instance from fold 10",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "post-hoc: carries the post-hoc label",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "post-hoc: refers to the extended frozen file and the same split",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "post-hoc: scored the extended choice",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "post-hoc: extended frozen file is not newer than the post-hoc metrics (mtime order)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "post-hoc: per-instance CSV covers exactly the 87 holdout instances",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "post-hoc: row-level selector costs equal the by-hand costs",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "post-hoc: selector mean PAR10 recomputed",
+      "passed": true,
+      "detail": "5840.4949"
+    },
+    {
+      "name": "post-hoc: SBS and VBS equal the primary holdout's (same instances, same SBS)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "post-hoc: difference to the primary selector recomputed per instance",
+      "passed": true,
+      "detail": "-2.1356"
+    },
+    {
+      "name": "post-hoc: paired counts versus the primary selector recomputed",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "post-hoc: the primary headline is unchanged by the second look",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "extended bundle: sha256 matches its sidecar",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "xgboost-cpu run: the 10 scikit-learn candidates reproduce the main extended run exactly",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "xgboost-cpu run: two XGBoost candidates were evaluated on cpu and the selection is unchanged",
+      "passed": true,
+      "detail": ""
+    }
+  ],
+  "compared_with": "outputs of the isolated notebook run (other)",
+  "python": "3.13.18"
+}

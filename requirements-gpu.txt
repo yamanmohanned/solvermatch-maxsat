@@ -1,0 +1,6 @@
+# OPTIONAL. Only for the opt-in XGBoost experiment: python solvermatch.py extend --with-xgboost cpu|cuda
+# The default workflow (python solvermatch.py run / the notebook's main steps) never needs this file.
+# xgboost>=2.0 is required for the `device=` parameter; the 'cuda' device also needs an NVIDIA GPU runtime
+# (Colab: Runtime > Change runtime type > T4 GPU). XGBoost trains on the GPU, but bundles are saved for CPU inference.
+-r requirements.txt
+xgboost>=2.0

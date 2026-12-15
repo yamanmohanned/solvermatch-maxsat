@@ -1,0 +1,71 @@
+{
+  "project": "SolverMatch",
+  "solvermatch_version": "1.1.0",
+  "solvermatch_py_sha256": "9760c1327eb6a8007e7defe352d73adbf5f48c7832d5a7a98f99e0551801ceac",
+  "execution_mode": "full protocol",
+  "command": "python solvermatch.py run",
+  "seed": 42,
+  "data_revision": "551b22beef8df17de59286b4822ef720e0aa4d6f",
+  "data_tree_url": "https://github.com/coseal/aslib_data/tree/551b22beef8df17de59286b4822ef720e0aa4d6f/MAXSAT12-PMS",
+  "max_cpu_workers": 2,
+  "accelerator": "none (CPU only)",
+  "environment": {
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v1782-x86_64-with-glibc2.39",
+    "cpu_model": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "logical_cpus": 4,
+    "libraries": {
+      "python": "3.13.18",
+      "numpy": "2.5.5",
+      "pandas": "3.1.2",
+      "sklearn": "1.10.0",
+      "scipy": "1.18.1",
+      "joblib": "1.6.0",
+      "threadpoolctl": "3.8.0",
+      "matplotlib": "3.11.2",
+      "yaml": "6.0.5"
+    }
+  },
+  "wall_clock_seconds": {
+    "load_and_audit": 1.84,
+    "split": 0.01,
+    "explore_development": 0.013,
+    "development_cv": 4.372,
+    "freeze": 0.001,
+    "holdout_refit_and_replay": 0.305,
+    "bundle_save_reload": 0.228,
+    "figures": 1.391,
+    "total_so_far": 10.554
+  },
+  "data_files": {
+    "description.txt": {
+      "sha256": "181c7fd09cb4b23a82f4a2530e98362f4257a91b90c5fb5cb009b7506a89fc49",
+      "origin": "download"
+    },
+    "feature_values.arff": {
+      "sha256": "468b19e0f2a9f8c5cba38120ba9c3b925cd81a91b67269bd0fb46804cccd5707",
+      "origin": "download"
+    },
+    "algorithm_runs.arff": {
+      "sha256": "ed58902832d3a6cd113afac9cc56ca94363c73508001eb788eb4f915e0b7c6f5",
+      "origin": "download"
+    },
+    "feature_runstatus.arff": {
+      "sha256": "82c198f16fb76ac6b05650ca193cd6658bb6ae0a6f442b3b27f9f5d4f71be5e3",
+      "origin": "download"
+    },
+    "feature_costs.arff": {
+      "sha256": "28f5469c145296149746db2862d8ded35253e1b909245d3a7792c820954b652a",
+      "origin": "download"
+    },
+    "cv.arff": {
+      "sha256": "9057f3cd13119df122a610afa26005465e6c0e7ee480f01e74926ca857e3cf8c",
+      "origin": "download"
+    }
+  },
+  "holdout_result_headline": {
+    "selector_par10": 5842.6305747126435,
+    "sbs_par10": 7056.630804597698,
+    "vbs_par10": 5610.772183908047
+  }
+}
