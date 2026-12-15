@@ -17,6 +17,7 @@ Command line (run from any directory)::
     python solvermatch.py run                      # full protocol, writes ./outputs
     python solvermatch.py recommend --bundle outputs/selector_bundle.joblib --instance-id ID
     python solvermatch.py reveal    --bundle outputs/selector_bundle.joblib --instance-id ID
+    python solvermatch.py extend    [--with-xgboost cpu|cuda] [--posthoc-holdout]   # OPT-IN extra candidates
 
 Scoring conventions (PAR10)
 ---------------------------
@@ -46,7 +47,7 @@ from typing import Any, Callable, Mapping, Sequence
 import numpy as np
 import pandas as pd
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 BUNDLE_VERSION = 1
 
 # --------------------------------------------------------------------------------------
@@ -874,17 +875,51 @@ def paired_bootstrap(sel_cost: np.ndarray, ref_cost: np.ndarray, n_boot: int = B
 # --------------------------------------------------------------------------------------
 @dataclass(frozen=True)
 class Candidate:
+    """One model configuration.
+
+    Families: ``rf`` / ``et`` = one multioutput forest (random / extra trees); ``hgb`` = one boosted regressor per
+    solver; ``ens`` = mean of member models; ``hurdle`` = P(solve) x E[runtime | solve] + (1 - P) x penalty per
+    solver; ``xgb`` = OPT-IN XGBoost regressor per solver (CPU or CUDA). The four primary candidates use only
+    ``rf`` and ``hgb``; the others belong to the opt-in extended search.
+    """
     name: str
-    family: str          # "rf" = one multioutput forest; "hgb" = one boosted regressor per solver
+    family: str
     params: dict
     order: int           # deterministic tie-break: earlier (lower capacity) wins an exact tie
 
     def label(self) -> str:
-        p = self.params
-        if self.family == "rf":
-            return f"Random Forest ({p['n_estimators']} trees, max_depth={p['max_depth']}, min_leaf={p['min_samples_leaf']})"
+        return _family_label(self.family, self.params)
+
+
+def _family_label(family: str, p: Mapping) -> str:
+    if family in ("rf", "et"):
+        mf = p.get("max_features", 1.0)
+        more = "" if mf == 1.0 else f", max_features={mf}"
+        kind = "Random Forest" if family == "rf" else "Extra Trees"
+        return f"{kind} ({p['n_estimators']} trees, max_depth={p['max_depth']}, min_leaf={p['min_samples_leaf']}{more})"
+    if family == "hgb":
         return (f"Hist. Gradient Boosting ({p['max_iter']} iters, lr={p['learning_rate']}, "
                 f"leaves={p['max_leaf_nodes']}, min_leaf={p['min_samples_leaf']})")
+    if family == "ens":
+        return "Average of " + " + ".join(_family_label(m["family"], m["params"]) for m in p["members"])
+    if family == "hurdle":
+        return (f"Hurdle (Random Forest P(solve) x runtime if solved; {p['n_estimators']} trees, "
+                f"max_depth={p['max_depth']}, min_leaf={p['min_samples_leaf']})")
+    if family == "xgb":
+        return (f"XGBoost ({p['n_estimators']} rounds, lr={p['learning_rate']}, max_depth={p['max_depth']}, "
+                f"device={p.get('device', 'cpu')})")
+    return f"{family} {dict(p)}"
+
+
+def seed_dependent(family: str, p: Mapping) -> bool:
+    """Whether the random seed can change the fitted model (deterministic families need one fit, not one per seed)."""
+    if family in ("rf", "et", "hurdle"):
+        return True
+    if family == "ens":
+        return any(seed_dependent(m["family"], m["params"]) for m in p["members"])
+    if family == "xgb":
+        return p.get("subsample", 0.8) < 1.0 or p.get("colsample_bytree", 0.8) < 1.0
+    return False         # hgb here: no subsampling and no early stopping, so the seed is irrelevant
 
 
 def get_candidates(smoke: bool = False) -> list[Candidate]:
@@ -902,6 +937,99 @@ def get_candidates(smoke: bool = False) -> list[Candidate]:
 
 def candidate_from_dict(d: Mapping, order: int = 0) -> Candidate:
     return Candidate(d["name"], d["family"], dict(d["params"]), int(d.get("order", order)))
+
+
+EXTENDED_N_SEEDS = 3           # the extended search ranks by the mean over this many seeds
+EXTENDED_DIR = "extended"      # sub-folder of the output directory for every extended artifact
+
+
+def get_extended_candidates(smoke: bool = False, xgb_device: str | None = None) -> list[Candidate]:
+    """The opt-in extended candidate list: the four primary candidates first (unchanged), then six more.
+
+    Added on purpose to address two measured weaknesses of the primary search: seed noise (300 trees instead of 96,
+    and the extended ranking averages several seeds) and the 21,000 s spike that dominates the raw PAR10 target
+    (the ``hurdle`` model predicts the solve probability and the runtime-if-solved separately). ``xgb_device`` adds
+    two XGBoost candidates on ``"cpu"`` or ``"cuda"``; ``None`` keeps the dependency list unchanged.
+    """
+    base = get_candidates(smoke)
+    big, iters, hurdle_trees = (12, 10, 12) if smoke else (300, 130, 150)
+    n_iter_primary = 10 if smoke else 65
+    rf10 = dict(n_estimators=big, max_depth=10, min_samples_leaf=4)
+    hgb8 = dict(max_iter=n_iter_primary, learning_rate=0.10, max_leaf_nodes=8, min_samples_leaf=20)
+    extra = [
+        Candidate("rf_depth10_leaf4_t300", "rf", dict(rf10), 4),
+        Candidate("rf_depth14_leaf2_mf05_t300", "rf",
+                  dict(n_estimators=big, max_depth=14, min_samples_leaf=2, max_features=0.5), 5),
+        Candidate("et_depth14_leaf2_t300", "et", dict(n_estimators=big, max_depth=14, min_samples_leaf=2), 6),
+        Candidate("hgb_leaves8_leaf20_lr05", "hgb",
+                  dict(max_iter=iters, learning_rate=0.05, max_leaf_nodes=8, min_samples_leaf=20), 7),
+        Candidate("ens_rf10_t300_hgb8_leaf20", "ens",
+                  dict(members=[{"family": "rf", "params": dict(rf10)}, {"family": "hgb", "params": dict(hgb8)}]), 8),
+        Candidate("hurdle_rf_depth10_leaf4", "hurdle",
+                  dict(n_estimators=hurdle_trees, max_depth=10, min_samples_leaf=4), 9),
+    ]
+    if xgb_device is not None:
+        if xgb_device not in ("cpu", "cuda"):
+            raise ValueError("xgb_device must be None, 'cpu' or 'cuda'")
+        rounds_a, rounds_b = (10, 10) if smoke else (200, 300)
+        extra += [
+            Candidate(f"xgb_depth4_lr05_{xgb_device}", "xgb",
+                      dict(n_estimators=rounds_a, learning_rate=0.05, max_depth=4, device=xgb_device), 10),
+            Candidate(f"xgb_depth6_lr03_{xgb_device}", "xgb",
+                      dict(n_estimators=rounds_b, learning_rate=0.03, max_depth=6, device=xgb_device), 11),
+        ]
+    return base + extra
+
+
+def gpu_info() -> dict:
+    """What accelerator and XGBoost the current machine offers (informational; never required)."""
+    import subprocess
+
+    info: dict = {"nvidia_smi": None, "xgboost": None}
+    try:
+        out = subprocess.run(["nvidia-smi", "--query-gpu=name,memory.total,driver_version", "--format=csv,noheader"],
+                             capture_output=True, text=True, timeout=15)
+        if out.returncode == 0 and out.stdout.strip():
+            info["nvidia_smi"] = out.stdout.strip().splitlines()
+    except (OSError, subprocess.SubprocessError):
+        pass
+    try:
+        import xgboost
+        info["xgboost"] = xgboost.__version__
+    except ImportError:
+        pass
+    return info
+
+
+def xgboost_device_used(model: Any) -> str:
+    """Device the XGBoost booster actually trained on (it silently falls back to the CPU without a GPU)."""
+    import json
+
+    cfg = json.loads(model.get_booster().save_config())
+    return str(cfg["learner"]["generic_param"].get("device", "cpu"))
+
+
+def _assert_xgboost_device(requested: str, model: Any) -> None:
+    used = xgboost_device_used(model)
+    if requested.startswith("cuda") != used.startswith("cuda"):
+        raise RuntimeError(f"XGBoost was asked to train on '{requested}' but trained on '{used}'. "
+                           "XGBoost falls back to the CPU when it finds no usable GPU; use a GPU runtime "
+                           "(Colab: Runtime > Change runtime type > T4 GPU) or choose 'cpu'.")
+
+
+def check_xgboost_device(device: str) -> None:
+    """Fail early and clearly when the opt-in XGBoost experiment cannot run on the requested device."""
+    try:
+        import xgboost as xgb
+    except ImportError as exc:
+        raise RuntimeError("the XGBoost experiment needs `pip install xgboost` (see requirements-gpu.txt)") from exc
+    try:
+        model = xgb.XGBRegressor(n_estimators=2, tree_method="hist", device=device, verbosity=0).fit(
+            np.arange(20, dtype=float).reshape(10, 2), np.arange(10, dtype=float))
+    except Exception as exc:  # noqa: BLE001 - xgboost raises XGBoostError for some missing-CUDA situations
+        raise RuntimeError(f"XGBoost could not train on device '{device}': {exc}. "
+                           "Use a GPU runtime for 'cuda' or choose 'cpu'.") from exc
+    _assert_xgboost_device(device, model)
 
 
 # --------------------------------------------------------------------------------------
@@ -947,6 +1075,104 @@ def validate_features(features: Any, feature_names: Sequence[str]) -> pd.DataFra
 
 
 # --------------------------------------------------------------------------------------
+# Model families: fit on imputed features Z and raw penalised costs Y, predict penalised cost per solver
+# --------------------------------------------------------------------------------------
+def _fit_family(family: str, p: Mapping, Z: np.ndarray, Y: np.ndarray, seed: int, penalty: float) -> Any:
+    """Fit one model family on a single training partition (Y: rows x solvers, raw PAR10 seconds)."""
+    from sklearn.ensemble import (ExtraTreesRegressor, HistGradientBoostingRegressor, RandomForestClassifier,
+                                  RandomForestRegressor)
+
+    if family == "rf":
+        return RandomForestRegressor(
+            n_estimators=p["n_estimators"], max_depth=p["max_depth"], min_samples_leaf=p["min_samples_leaf"],
+            max_features=p.get("max_features", 1.0), random_state=seed, n_jobs=MAX_WORKERS).fit(Z, Y)
+    if family == "et":
+        return ExtraTreesRegressor(
+            n_estimators=p["n_estimators"], max_depth=p["max_depth"], min_samples_leaf=p["min_samples_leaf"],
+            max_features=p.get("max_features", 1.0), random_state=seed, n_jobs=MAX_WORKERS).fit(Z, Y)
+    if family == "hgb":
+        return [HistGradientBoostingRegressor(
+            max_iter=p["max_iter"], learning_rate=p["learning_rate"], max_leaf_nodes=p["max_leaf_nodes"],
+            min_samples_leaf=p["min_samples_leaf"], early_stopping=False, random_state=seed).fit(Z, Y[:, j])
+            for j in range(Y.shape[1])]
+    if family == "ens":
+        return [_fit_family(m["family"], m["params"], Z, Y, seed, penalty) for m in p["members"]]
+    if family == "hurdle":
+        # a run is solved iff its cost is below the penalty (every ok runtime is <= the cutoff, far below 10 x cutoff)
+        solved = Y < penalty - 1e-9
+        clf = RandomForestClassifier(
+            n_estimators=p["n_estimators"], max_depth=p["max_depth"], min_samples_leaf=p["min_samples_leaf"],
+            random_state=seed, n_jobs=MAX_WORKERS).fit(Z, solved.astype(int))
+        regs: list[Any] = []
+        for j in range(Y.shape[1]):
+            m = solved[:, j]
+            if m.sum() >= 2:
+                regs.append(RandomForestRegressor(
+                    n_estimators=p["n_estimators"], max_depth=p["max_depth"], min_samples_leaf=p["min_samples_leaf"],
+                    random_state=seed, n_jobs=MAX_WORKERS).fit(Z[m], Y[m, j]))
+            else:        # (almost) never solved in training: the runtime term is irrelevant, keep a constant
+                regs.append(float(Y[m, j].mean()) if m.any() else 0.0)
+        return {"clf": clf, "reg": regs}
+    if family == "xgb":
+        import xgboost as xgb
+
+        models = []
+        for j in range(Y.shape[1]):
+            m = xgb.XGBRegressor(
+                n_estimators=p["n_estimators"], learning_rate=p["learning_rate"], max_depth=p["max_depth"],
+                min_child_weight=p.get("min_child_weight", 3), subsample=p.get("subsample", 0.8),
+                colsample_bytree=p.get("colsample_bytree", 0.8), reg_lambda=p.get("reg_lambda", 1.0),
+                tree_method="hist", device=p.get("device", "cpu"), random_state=seed, n_jobs=MAX_WORKERS,
+                verbosity=0).fit(Z, Y[:, j])
+            _assert_xgboost_device(p.get("device", "cpu"), m)
+            # A few rows are cheaper to score on the CPU, and a bundle trained on a GPU stays loadable anywhere.
+            m.get_booster().set_param({"device": "cpu"})
+            m.set_params(device="cpu")
+            models.append(m)
+        return models
+    raise ValueError(f"unknown model family {family}")
+
+
+def _predict_family(family: str, p: Mapping, models: Any, Z: np.ndarray, penalty: float) -> np.ndarray:
+    """Predicted penalised cost per solver (rows x solvers), before clipping."""
+    if family in ("rf", "et"):
+        return np.asarray(models.predict(Z), dtype=float).reshape(len(Z), -1)
+    if family in ("hgb", "xgb"):
+        return np.column_stack([m.predict(Z) for m in models]).astype(float)
+    if family == "ens":
+        parts = [_predict_family(m["family"], m["params"], mod, Z, penalty) for m, mod in zip(p["members"], models)]
+        return np.mean(parts, axis=0)
+    if family == "hurdle":
+        clf, regs = models["clf"], models["reg"]
+        proba = clf.predict_proba(Z)
+        cols = []
+        for j, reg in enumerate(regs):
+            classes = list(clf.classes_[j])
+            p_solve = proba[j][:, classes.index(1)] if 1 in classes else np.zeros(len(Z))
+            runtime = reg.predict(Z) if hasattr(reg, "predict") else np.full(len(Z), float(reg))
+            cols.append(p_solve * runtime + (1.0 - p_solve) * penalty)
+        return np.column_stack(cols).astype(float)
+    raise ValueError(f"unknown model family {family}")
+
+
+def _single_thread(family: str, p: Mapping, models: Any) -> None:
+    """Single-row inference should not pay thread start-up costs."""
+    if family in ("rf", "et"):
+        models.n_jobs = 1
+    elif family == "ens":
+        for m, mod in zip(p["members"], models):
+            _single_thread(m["family"], m["params"], mod)
+    elif family == "hurdle":
+        models["clf"].n_jobs = 1
+        for r in models["reg"]:
+            if hasattr(r, "n_jobs"):
+                r.n_jobs = 1
+    elif family == "xgb":
+        for m in models:
+            m.set_params(n_jobs=1, device="cpu")
+
+
+# --------------------------------------------------------------------------------------
 # The selector: imputer + regressors + decision rule, with the SBS fallback
 # --------------------------------------------------------------------------------------
 class SolverSelector:
@@ -966,9 +1192,7 @@ class SolverSelector:
         self.models = state["models"]
         self.metadata: dict = state.get("metadata", {})
         self.fit_seconds: float = float(state.get("fit_seconds", float("nan")))
-        # Single-row inference should not pay thread start-up costs.
-        if self.candidate.family == "rf":
-            self.models.n_jobs = 1
+        _single_thread(self.candidate.family, self.candidate.params, self.models)
 
     # ---- training -----------------------------------------------------------------------
     @classmethod
@@ -976,7 +1200,6 @@ class SolverSelector:
             seed: int = SEED, min_feature_fraction: float = MIN_FEATURE_FRACTION,
             metadata: dict | None = None) -> "SolverSelector":
         """Fit on ONE training partition: imputer, SBS and regressors all see only these rows."""
-        from sklearn.ensemble import HistGradientBoostingRegressor, RandomForestRegressor
         from sklearn.impute import SimpleImputer
 
         t0 = time.perf_counter()
@@ -993,20 +1216,8 @@ class SolverSelector:
         imputer = SimpleImputer(strategy="median", add_indicator=True, keep_empty_features=True)
         Z = imputer.fit_transform(Xv[usable])
         Y = cost.to_numpy(float)[usable]                    # raw penalised seconds (no log transform)
-        p = candidate.params
         with cpu_limits():
-            if candidate.family == "rf":
-                models: Any = RandomForestRegressor(
-                    n_estimators=p["n_estimators"], max_depth=p["max_depth"],
-                    min_samples_leaf=p["min_samples_leaf"], max_features=1.0,
-                    random_state=seed, n_jobs=MAX_WORKERS).fit(Z, Y)
-            elif candidate.family == "hgb":
-                models = [HistGradientBoostingRegressor(
-                    max_iter=p["max_iter"], learning_rate=p["learning_rate"],
-                    max_leaf_nodes=p["max_leaf_nodes"], min_samples_leaf=p["min_samples_leaf"],
-                    early_stopping=False, random_state=seed).fit(Z, Y[:, j]) for j in range(len(solvers))]
-            else:
-                raise ValueError(f"unknown model family {candidate.family}")
+            models: Any = _fit_family(candidate.family, candidate.params, Z, Y, seed, PENALTY_FACTOR * cutoff)
         state = {
             "bundle_version": BUNDLE_VERSION,
             "schema": {"feature_names": names, "dtype": "float64", "n_features": len(names),
@@ -1026,9 +1237,7 @@ class SolverSelector:
     # ---- prediction ---------------------------------------------------------------------
     def _raw_predict(self, Z: np.ndarray) -> np.ndarray:
         with cpu_limits():
-            if self.candidate.family == "rf":
-                return np.asarray(self.models.predict(Z), dtype=float).reshape(len(Z), -1)
-            return np.column_stack([m.predict(Z) for m in self.models]).astype(float)
+            return _predict_family(self.candidate.family, self.candidate.params, self.models, Z, self.penalty)
 
     def predict_costs(self, X: pd.DataFrame, feature_ok: pd.Series | None = None) -> pd.DataFrame:
         """Predicted penalised cost per solver, bounded to [0, penalty]; NaN rows are unusable."""
@@ -1361,7 +1570,8 @@ class HoldoutResult:
 
 
 def evaluate_holdout(scn: Scenario, split: SplitInfo, freeze_path: Path | str, candidates: Sequence[Candidate],
-                     seed: int = SEED, dev_families: Sequence[str] | None = None) -> HoldoutResult:
+                     seed: int = SEED, dev_families: Sequence[str] | None = None,
+                     label: str | None = None) -> HoldoutResult:
     frozen, cand, frozen_sha = load_frozen(freeze_path, split, candidates)
     dev, hold = scn.subset(split.dev_ids), scn.subset(split.holdout_ids)
     selector = SolverSelector.fit(
@@ -1433,7 +1643,7 @@ def evaluate_holdout(scn: Scenario, split: SplitInfo, freeze_path: Path | str, c
                          "seen_in_development": (fam in set(dev_families)) if dev_families is not None else None})
     reg = regression_errors(pred, hold.cost)
     metrics = {
-        "label": "FINAL HOLDOUT: official fold 10, locked before model selection, scored once",
+        "label": label or "FINAL HOLDOUT: official fold 10, locked before model selection, scored once",
         "n_instances": len(hold),
         "chosen_config": {"name": cand.name, "label": cand.label(), "params": cand.params},
         "frozen_selection_sha256": frozen_sha, "split_manifest_sha256": split.manifest_sha256,
@@ -1488,6 +1698,139 @@ def evaluate_holdout(scn: Scenario, split: SplitInfo, freeze_path: Path | str, c
         "fit_seconds": selector.fit_seconds,
     }
     return HoldoutResult(metrics, inst, selector)
+
+
+# --------------------------------------------------------------------------------------
+# Extended search (OPT-IN): more candidates ranked on folds 1-9 only, averaged over several seeds
+# --------------------------------------------------------------------------------------
+POSTHOC_LABEL = ("POST-HOC SECOND LOOK at fold 10: this configuration was chosen on folds 1-9 AFTER the primary frozen "
+                 "model had already been scored once on fold 10, so this is not an untouched test")
+
+
+@dataclass
+class ExtendedDevResult:
+    table: pd.DataFrame            # one row per candidate, aggregated over seeds (val_par10 = mean over seeds)
+    per_seed: pd.DataFrame         # one row per candidate x seed
+    references: dict
+    ranking: pd.DataFrame
+    chosen: Candidate
+    decisions_chosen: pd.DataFrame  # pooled out-of-fold decisions of the chosen candidate, first seed
+    seeds: tuple
+    seconds: float
+
+
+def run_extended_development(scn: Scenario, split: SplitInfo, candidates: Sequence[Candidate],
+                             seeds: Sequence[int] = tuple(SEED + i for i in range(EXTENDED_N_SEEDS)),
+                             log: Callable[[str], None] | None = None) -> ExtendedDevResult:
+    """Rank candidates by the MEAN pooled out-of-fold PAR10 over ``seeds`` (folds 1-9 only; fold 10 is never touched).
+
+    Averaging over seeds removes most of the seed noise that made the primary near-tie fragile. Deterministic model
+    families are fitted once (their result does not depend on the seed) and that row is reused for the other seeds.
+    """
+    t0 = time.perf_counter()
+    log = log or (lambda s: None)
+    seeds = tuple(int(s) for s in seeds)
+    if not seeds:
+        raise ValueError("need at least one seed")
+    rows, first = [], None
+    for k, seed in enumerate(seeds):
+        todo = [c for c in candidates if k == 0 or seed_dependent(c.family, c.params)]
+        log(f" seed {seed}: fitting {len(todo)} of {len(candidates)} candidates"
+            + ("" if k == 0 else " (the others are seed-independent and reuse the first seed's result)"))
+        res = run_development(scn, split, todo, seed, log)
+        if k == 0:
+            first = res
+        for _, r in res.table.iterrows():
+            rows.append({**r.to_dict(), "seed": seed, "reused": False})
+    assert first is not None
+    base = {r["candidate"]: r for r in rows if r["seed"] == seeds[0]}
+    for seed in seeds[1:]:                       # fill in the reused rows
+        have = {r["candidate"] for r in rows if r["seed"] == seed}
+        for name, r in base.items():
+            if name not in have:
+                rows.append({**r, "seed": seed, "reused": True})
+    per_seed = pd.DataFrame(rows)
+    order = {c.name: c for c in candidates}
+    agg = []
+    for name, g in per_seed.groupby("candidate", sort=False):
+        c = order[name]
+        real = g[~g["reused"]]
+        agg.append({
+            "candidate": name, "family": c.family, "label": c.label(), "order": c.order,
+            "params": json.dumps(c.params, sort_keys=True), "n_seeds": int(len(g)),
+            "seed_dependent": bool(seed_dependent(c.family, c.params)),
+            "val_par10": float(g["val_par10"].mean()), "val_par10_std_over_seeds": float(g["val_par10"].std(ddof=0)),
+            "val_par10_min_over_seeds": float(g["val_par10"].min()), "val_par10_max_over_seeds": float(g["val_par10"].max()),
+            "val_par10_first_seed": float(g.loc[g["seed"] == seeds[0], "val_par10"].iloc[0]),
+            "val_solved_mean": float(g["val_solved"].mean()), "val_n": int(g["val_n"].iloc[0]),
+            "val_par10_solver_only": float(g["val_par10_solver_only"].mean()),
+            "val_fallbacks": int(g["val_fallbacks"].sum()),
+            "train_par10": float(g["train_par10"].mean()),
+            "gap_val_minus_train": float((g["val_par10"] - g["train_par10"]).mean()),
+            "val_rmse": float(g["val_rmse"].mean()), "val_mae": float(g["val_mae"].mean()),
+            "fit_seconds_total": float(real["fit_seconds_total"].sum()),
+            "fit_seconds_mean_per_fit": float(real["fit_seconds_mean"].mean()),
+        })
+    table = pd.DataFrame(agg)
+    sbs_p, vbs_p = first.references["sbs"]["mean_par10"], first.references["vbs"]["mean_par10"]
+    table["val_relative_reduction_vs_sbs_pct"] = [relative_reduction(sbs_p, v) for v in table["val_par10"]]
+    table["val_gap_closed_to_vbs_pct"] = [100.0 * (sbs_p - v) / (sbs_p - vbs_p) for v in table["val_par10"]]
+    ranking = rank_candidates(table)
+    chosen = order[ranking.iloc[0]["candidate"]]
+    dec = first.decisions
+    return ExtendedDevResult(table, per_seed, first.references, ranking, chosen,
+                             dec[dec["candidate"] == chosen.name].reset_index(drop=True), seeds,
+                             time.perf_counter() - t0)
+
+
+def freeze_extended(path: Path | str, split: SplitInfo, ext: ExtendedDevResult, candidates: Sequence[Candidate],
+                    mode: str, penalty: float, primary_frozen_path: Path | str | None = None) -> dict:
+    """Write the extended selection. It never overwrites the primary ``frozen_selection.json``."""
+    primary_sha, primary_name = None, None
+    if primary_frozen_path is not None and Path(primary_frozen_path).exists():
+        text = Path(primary_frozen_path).read_text(encoding="utf-8")
+        primary_sha, primary_name = sha256_bytes(text.encode("utf-8")), json.loads(text)["chosen"]["name"]
+    keep = ["rank", "candidate", "family", "val_par10", "val_par10_min_over_seeds", "val_par10_max_over_seeds",
+            "val_solved_mean", "train_par10", "gap_val_minus_train", "fit_seconds_total"]
+    payload = {
+        "status": ("EXTENDED SELECTION, chosen on folds 1-9 only. Fold 10 had already been scored once with the "
+                   "primary frozen model, so any fold-10 number for this selection is a post-hoc second look."),
+        "selection_rule": ("lowest MEAN over seeds of the pooled out-of-fold, feature-cost-aware mean PAR10 on folds 1-9; "
+                           "exact ties (6 decimals) go to the earlier candidate"),
+        "seeds": list(ext.seeds),
+        "chosen": {"name": ext.chosen.name, "family": ext.chosen.family, "params": ext.chosen.params,
+                   "order": ext.chosen.order, "label": ext.chosen.label()},
+        "ranking": ext.ranking[keep].to_dict(orient="records"),
+        "candidates_considered": [{"name": c.name, "family": c.family, "params": c.params} for c in candidates],
+        "primary_frozen_selection_sha256": primary_sha, "primary_chosen": primary_name,
+        "decision_rules": {
+            "target": "raw PAR10 penalised cost per solver (hurdle model: P(solve) x runtime-if-solved + (1-P) x penalty)",
+            "prediction_bounds": [0.0, penalty], "decision": "argmin of predicted cost; ties -> lower training PAR10, then name",
+            "fallback": f"training-selected SBS when fewer than {MIN_FEATURE_FRACTION:.0%} of the 37 features are finite or extraction failed"},
+        "execution_mode": mode, "split_manifest_sha256": split.manifest_sha256, "holdout_fold": HOLDOUT_FOLD,
+        "holdout_opened_for_this_selection": False,
+    }
+    digest = write_json(path, payload)
+    return {"sha256": digest, **payload}
+
+
+def posthoc_vs_primary(post: HoldoutResult, primary_instances: pd.DataFrame, primary_name: str, seed: int) -> dict:
+    """Paired comparison of the post-hoc selector with the primary frozen selector on the same fold-10 instances."""
+    new = post.instances["selector_cost"].reindex(primary_instances.index)
+    old = primary_instances["selector_cost"]
+    if new.isna().any():
+        raise ValueError("post-hoc and primary holdout results do not cover the same instances")
+    return {
+        "primary_selector": primary_name,
+        "primary_selector_mean_par10": float(old.mean()), "posthoc_selector_mean_par10": float(new.mean()),
+        "difference_posthoc_minus_primary": float(new.mean() - old.mean()),
+        "relative_reduction_vs_primary_pct": relative_reduction(float(old.mean()), float(new.mean())),
+        "solved_primary": int(primary_instances["selector_solved"].sum()),
+        "solved_posthoc": int(post.instances["selector_solved"].reindex(primary_instances.index).sum()),
+        "paired": paired_summary(new.to_numpy(), old.to_numpy()),
+        "bootstrap": paired_bootstrap(new.to_numpy(), old.to_numpy(), seed=seed),
+        "note": "negative difference = the post-hoc selector is cheaper; the primary frozen result stays the headline",
+    }
 
 
 # --------------------------------------------------------------------------------------
@@ -2040,6 +2383,112 @@ def run_pipeline(ctx: RunContext, figures: bool = True) -> dict:
 
 
 # --------------------------------------------------------------------------------------
+# Extended search stages (OPT-IN; the primary protocol above never calls these)
+# --------------------------------------------------------------------------------------
+def stage_extended(ctx: RunContext, scn: Scenario, split: SplitInfo, xgb_device: str | None = None,
+                   n_seeds: int = EXTENDED_N_SEEDS) -> ExtendedDevResult:
+    """Development-only search over more candidates; writes ``<out>/extended/`` and its own frozen file."""
+    if xgb_device is not None:
+        check_xgboost_device(xgb_device)
+    cands = get_extended_candidates(ctx.smoke, xgb_device)
+    seeds = tuple(ctx.seed + i for i in range(n_seeds))
+    out = ctx.out_dir / EXTENDED_DIR
+    out.mkdir(parents=True, exist_ok=True)
+    ctx.log(f"[X1] EXTENDED development search (folds 1-9 only): {len(cands)} candidates, seeds {list(seeds)}"
+            + (f", XGBoost on {xgb_device}" if xgb_device else ""))
+    with ctx.timer.step("extended_development_cv"):
+        ext = run_extended_development(scn, split, cands, seeds, ctx.log)
+    ext.table.to_csv(out / "extended_candidates.csv", index=False)
+    ext.per_seed.to_csv(out / "extended_per_seed.csv", index=False)
+    ext.decisions_chosen.to_csv(out / "extended_oof_decisions_chosen.csv", index=False)
+    frozen = freeze_extended(out / "extended_frozen_selection.json", split, ext, cands, ctx.mode, scn.penalty,
+                             ctx.path("frozen_selection.json"))
+    write_json(out / "extended_development_metrics.json", {
+        "label": ("DEVELOPMENT (EXTENDED SEARCH): pooled out-of-fold results on folds 1-9, mean over seeds; "
+                  "selection evidence only, fold 10 not used"),
+        "execution_mode": ctx.mode, "seeds": list(seeds), "n_decisions": int(ext.table["val_n"].iloc[0]),
+        "xgboost_device": xgb_device, "references": ext.references,
+        "candidates": ext.table.to_dict(orient="records"),
+        "ranking": ext.ranking[["rank", "candidate", "val_par10"]].to_dict(orient="records"),
+        "chosen": {"name": ext.chosen.name, "label": ext.chosen.label()},
+        "primary_chosen": frozen["primary_chosen"], "cv_wall_clock_seconds": ext.seconds})
+    best = ext.ranking.iloc[0]
+    ctx.log(f"[X2] extended ranking (mean over {len(seeds)} seeds): best {ext.chosen.name} val PAR10 {best['val_par10']:.2f}"
+            f" (primary candidates: " + ", ".join(
+                f"{r.candidate} {r.val_par10:.2f}" for r in ext.table.itertuples() if r.order < 4) + ")")
+    return ext
+
+
+def stage_extended_holdout(ctx: RunContext, scn: Scenario, split: SplitInfo) -> HoldoutResult | None:
+    """Post-hoc second look at fold 10 for the extended selection. Refuses to run before the primary result exists."""
+    out = ctx.out_dir / EXTENDED_DIR
+    primary_path, frozen_path = ctx.path("holdout_metrics.json"), out / "extended_frozen_selection.json"
+    if not primary_path.exists():
+        raise FreezeError(f"{primary_path} not found: the primary protocol must have scored fold 10 first "
+                          "(a post-hoc look must never be the first look)")
+    if not frozen_path.exists():
+        raise FreezeError(f"{frozen_path} not found: run the extended development search first")
+    primary = json.loads(primary_path.read_text(encoding="utf-8"))
+    frozen = json.loads(frozen_path.read_text(encoding="utf-8"))
+    prim_frozen = ctx.path("frozen_selection.json")
+    if prim_frozen.exists() and frozen.get("primary_frozen_selection_sha256") not in (None, sha256_file(prim_frozen)):
+        raise FreezeError("the extended selection was made against a different primary frozen_selection.json")
+    chosen = frozen["chosen"]
+    if chosen["name"] == primary["chosen_config"]["name"] and dict(chosen["params"]) == dict(primary["chosen_config"]["params"]):
+        note = {"label": POSTHOC_LABEL, "same_configuration_as_primary": True, "chosen": chosen["name"],
+                "note": "the extended search picked the primary configuration, so there is no new fold-10 number"}
+        write_json(out / "posthoc_holdout_metrics.json", note)
+        ctx.log("[X3] the extended search picked the primary configuration: nothing new to score on fold 10")
+        return None
+    dev_fams = sorted({family_of(i) for i in split.dev_ids})
+    with ctx.timer.step("extended_holdout_refit_and_replay"):
+        res = evaluate_holdout(scn, split, frozen_path, [candidate_from_dict(chosen)], ctx.seed, dev_fams,
+                               label=POSTHOC_LABEL)
+    primary_inst = pd.read_csv(ctx.path("holdout_instance_results.csv"), index_col="instance_id")
+    res.metrics["vs_primary_selector"] = posthoc_vs_primary(res, primary_inst, primary["chosen_config"]["name"], ctx.seed)
+    res.metrics["execution_mode"] = ctx.mode
+    write_json(out / "posthoc_holdout_metrics.json", res.metrics)
+    res.instances.to_csv(out / "posthoc_holdout_instance_results.csv")
+    res.selector.save(out / "extended_selector_bundle.joblib", {
+        "scenario": SCENARIO_ID, "data_revision": DATA_REVISION, "solvermatch_version": __version__,
+        "posthoc_selection": True, "execution_mode": ctx.mode,
+        "extended_frozen_selection_sha256": res.metrics["frozen_selection_sha256"]})
+    m, v = res.metrics, res.metrics["vs_primary_selector"]
+    if ctx.smoke:
+        ctx.log("[X3] post-hoc holdout stage executed in smoke mode; numbers intentionally not printed")
+    else:
+        ctx.log(f"[X3] POST-HOC fold 10 (n={m['n_instances']}): extended selector {chosen['name']} "
+                f"{m['policies']['selector']['mean_par10']:.2f} vs primary frozen selector {v['primary_selector_mean_par10']:.2f}; "
+                f"SBS {m['policies']['sbs']['mean_par10']:.2f}  VBS {m['policies']['vbs']['mean_par10']:.2f} "
+                "(second look, not an untouched test)")
+    return res
+
+
+def run_extended(ctx: RunContext, n_seeds: int = EXTENDED_N_SEEDS, xgb_device: str | None = None,
+                 posthoc_holdout: bool = False) -> dict:
+    """Opt-in extension. Reads the same audited data and split; never rewrites the primary artifacts."""
+    ctx.log(f"SolverMatch {__version__} | EXTENDED search (opt-in) | mode: {ctx.mode} | seed {ctx.seed} | out {ctx.out_dir}")
+    with ctx.timer.step("load_and_audit"):
+        scn, _ = load_scenario(ctx.cache_dir, ctx.data_dir, ctx.offline)
+    split = make_split(scn.folds)
+    ext = stage_extended(ctx, scn, split, xgb_device, n_seeds)
+    post = stage_extended_holdout(ctx, scn, split) if posthoc_holdout else None
+    meta = {
+        "project": "SolverMatch (extended search)", "solvermatch_version": __version__,
+        "solvermatch_py_sha256": sha256_file(__file__), "execution_mode": ctx.mode, "command": ctx.command,
+        "seed": ctx.seed, "n_seeds": n_seeds, "xgboost_device": xgb_device, "posthoc_holdout_requested": posthoc_holdout,
+        "accelerator": gpu_info(),
+        "environment": {"python": sys.version.split()[0], "platform": platform.platform(),
+                        "logical_cpus": os.cpu_count(), "libraries": library_versions()},
+        "wall_clock_seconds": {**{k: round(v, 3) for k, v in ctx.timer.records.items()},
+                               "total_so_far": round(ctx.timer.total(), 3)},
+    }
+    write_json(ctx.out_dir / EXTENDED_DIR / "extended_run_metadata.json", meta)
+    ctx.log(f"done in {ctx.timer.total():.1f} s wall-clock")
+    return {"scenario": scn, "split": split, "extended": ext, "posthoc": post, "metadata": meta}
+
+
+# --------------------------------------------------------------------------------------
 # Command line
 # --------------------------------------------------------------------------------------
 def _add_data_args(p: argparse.ArgumentParser) -> None:
@@ -2061,6 +2510,18 @@ def build_parser() -> argparse.ArgumentParser:
     a = sub.add_parser("audit", help="fetch/parse the six files and write the audit summary only")
     _add_data_args(a)
     a.add_argument("--out-dir", default=DEFAULT_OUT_DIR)
+    e = sub.add_parser("extend", help="OPT-IN: development-only search over more candidates (optional XGBoost on "
+                                      "CPU/GPU), then an optional post-hoc second look at fold 10")
+    _add_data_args(e)
+    e.add_argument("--out-dir", default=DEFAULT_OUT_DIR, help="same folder as `run`; results go to <out-dir>/extended/")
+    e.add_argument("--seed", type=int, default=SEED)
+    e.add_argument("--n-seeds", type=int, default=EXTENDED_N_SEEDS, help="seeds averaged when ranking candidates")
+    e.add_argument("--smoke", action="store_true", help="tiny model budget for a plumbing check (not for reporting)")
+    e.add_argument("--with-xgboost", choices=("cpu", "cuda"), default=None,
+                   help="also try XGBoost on this device (needs `pip install xgboost`; cuda needs a GPU runtime)")
+    e.add_argument("--posthoc-holdout", action="store_true",
+                   help="after the development search, take a labelled post-hoc second look at fold 10 "
+                        "(requires the primary `run` outputs in --out-dir)")
     for name, hlp in (("recommend", "rank solvers for one instance from features only"),
                       ("reveal", "show recorded outcomes for an instance next to the recommendation")):
         s = sub.add_parser(name, help=hlp)
@@ -2094,6 +2555,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.cmd == "audit":
         ctx = RunContext(Path(args.out_dir), Path(args.cache_dir), args.data_dir, offline=args.offline, command=cmd_line)
         stage_load(ctx)
+        return 0
+    if args.cmd == "extend":
+        ctx = RunContext(Path(args.out_dir), Path(args.cache_dir), args.data_dir, args.seed, args.smoke,
+                         args.offline, cmd_line)
+        try:
+            run_extended(ctx, args.n_seeds, args.with_xgboost, args.posthoc_holdout)
+        except RuntimeError as exc:      # e.g. XGBoost on 'cuda' without a GPU, or a missing primary run
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
         return 0
     selector = SolverSelector.load(args.bundle)
     if args.cmd == "recommend":

@@ -548,15 +548,349 @@ class TestRealData:
         assert not info["files"]["cv.arff"]["matches_pinned_revision"]
 
 
+# ----------------------------------------------------------------------------------------------
+# extended search (opt-in): candidates, model families, development-only selection, post-hoc second look
+# ----------------------------------------------------------------------------------------------
+def _ctx(tmp_path, smoke=True):
+    return sm.RunContext(tmp_path / "out", tmp_path / "cache", smoke=smoke, log=lambda s: None)
+
+
+class TestExtendedCandidates:
+    def test_the_four_primary_candidates_are_unchanged(self):
+        prim, ext = sm.get_candidates(), sm.get_extended_candidates()
+        assert [(c.name, c.family, c.params, c.order) for c in ext[:4]] == [(c.name, c.family, c.params, c.order) for c in prim]
+        assert [c.label() for c in prim] == [
+            "Random Forest (96 trees, max_depth=6, min_leaf=8)",
+            "Random Forest (96 trees, max_depth=10, min_leaf=4)",
+            "Hist. Gradient Boosting (65 iters, lr=0.1, leaves=8, min_leaf=20)",
+            "Hist. Gradient Boosting (65 iters, lr=0.1, leaves=12, min_leaf=12)"]
+
+    def test_names_and_tie_break_orders_are_unique(self):
+        for dev in (None, "cpu", "cuda"):
+            cands = sm.get_extended_candidates(xgb_device=dev)
+            assert len({c.name for c in cands}) == len(cands)
+            assert [c.order for c in cands] == list(range(len(cands)))
+
+    def test_xgboost_candidates_exist_only_when_requested(self):
+        assert not [c for c in sm.get_extended_candidates() if c.family == "xgb"]
+        cpu = [c for c in sm.get_extended_candidates(xgb_device="cpu") if c.family == "xgb"]
+        gpu = [c for c in sm.get_extended_candidates(xgb_device="cuda") if c.family == "xgb"]
+        assert len(cpu) == len(gpu) == 2
+        assert all(c.params["device"] == "cpu" and c.name.endswith("_cpu") for c in cpu)
+        assert all(c.params["device"] == "cuda" and c.name.endswith("_cuda") for c in gpu)
+        with pytest.raises(ValueError):
+            sm.get_extended_candidates(xgb_device="tpu")
+
+    def test_smoke_mode_keeps_names_and_shrinks_the_budget(self):
+        full, smoke = sm.get_extended_candidates(), sm.get_extended_candidates(smoke=True)
+        assert [c.name for c in full] == [c.name for c in smoke]
+        assert smoke[6].params["n_estimators"] < full[6].params["n_estimators"]
+
+    def test_seed_dependence_flags(self):
+        hgb = dict(max_iter=5, learning_rate=0.1, max_leaf_nodes=4, min_samples_leaf=5)
+        rf = dict(n_estimators=5, max_depth=3, min_samples_leaf=2)
+        assert not sm.seed_dependent("hgb", hgb)
+        assert all(sm.seed_dependent(f, rf) for f in ("rf", "et", "hurdle"))
+        both = dict(members=[dict(family="rf", params=rf), dict(family="hgb", params=hgb)])
+        only_hgb = dict(members=[dict(family="hgb", params=hgb), dict(family="hgb", params=hgb)])
+        assert sm.seed_dependent("ens", both) and not sm.seed_dependent("ens", only_hgb)
+        assert sm.seed_dependent("xgb", dict(subsample=0.8)) and sm.seed_dependent("xgb", {})
+        assert not sm.seed_dependent("xgb", dict(subsample=1.0, colsample_bytree=1.0))
+
+    def test_hgb_is_really_seed_independent(self, syn):
+        scn, _ = syn
+        cand = next(c for c in sm.get_extended_candidates(smoke=True) if c.family == "hgb")
+        a = sm.SolverSelector.fit(cand, scn.features, scn.cost, cutoff=CUTOFF, seed=1).predict_costs(scn.features)
+        b = sm.SolverSelector.fit(cand, scn.features, scn.cost, cutoff=CUTOFF, seed=99).predict_costs(scn.features)
+        pd.testing.assert_frame_equal(a, b)
+
+
+EXTENDED_FAMILIES = [c for c in sm.get_extended_candidates(smoke=True) if c.family != "xgb"]
+
+
+class TestExtendedModels:
+    @pytest.mark.parametrize("cand", EXTENDED_FAMILIES, ids=lambda c: c.name)
+    def test_predictions_are_bounded_complete_and_deterministic(self, syn, cand):
+        scn, _ = syn
+        sel = sm.SolverSelector.fit(cand, scn.features, scn.cost, cutoff=CUTOFF, seed=5)
+        again = sm.SolverSelector.fit(cand, scn.features, scn.cost, cutoff=CUTOFF, seed=5)
+        pred = sel.predict_costs(scn.features)
+        assert pred.shape == (len(scn.features), 3) and list(pred.columns) == list(scn.cost.columns)
+        assert pred.notna().all().all()
+        assert (pred.to_numpy() >= 0).all() and (pred.to_numpy() <= scn.penalty + 1e-9).all()
+        pd.testing.assert_frame_equal(pred, again.predict_costs(scn.features))
+
+    @pytest.mark.parametrize("cand", EXTENDED_FAMILIES, ids=lambda c: c.name)
+    def test_bundle_roundtrip_keeps_every_family_identical(self, tmp_path, syn, cand):
+        scn, _ = syn
+        sel = sm.SolverSelector.fit(cand, scn.features, scn.cost, cutoff=CUTOFF, seed=5)
+        sel.save(tmp_path / "b.joblib", {"note": "test"})
+        back = sm.SolverSelector.load(tmp_path / "b.joblib")
+        pd.testing.assert_frame_equal(sel.predict_costs(scn.features), back.predict_costs(scn.features))
+        assert back.candidate.family == cand.family
+
+    def test_ensemble_is_the_mean_of_its_members(self, syn):
+        scn, _ = syn
+        ens = next(c for c in sm.get_extended_candidates(smoke=True) if c.family == "ens")
+        sel = sm.SolverSelector.fit(ens, scn.features, scn.cost, cutoff=CUTOFF, seed=3)
+        Z = sel.imputer.transform(scn.features.to_numpy(float))
+        parts = [sm._predict_family(m["family"], m["params"], mod, Z, sel.penalty)
+                 for m, mod in zip(ens.params["members"], sel.models)]
+        assert len(parts) == 2
+        np.testing.assert_allclose(sm._predict_family("ens", ens.params, sel.models, Z, sel.penalty),
+                                   (parts[0] + parts[1]) / 2)
+
+    def test_hurdle_expected_cost_by_hand(self):
+        rng = np.random.default_rng(0)
+        Z = rng.normal(size=(40, 3))
+        penalty = 1000.0
+        # solver 0: always solved in 10 s -> cost 10;  solver 1: never solved -> cost = penalty;
+        # solver 2: solved iff Z0 > 0 in 20 s, otherwise penalised
+        Y = np.column_stack([np.full(40, 10.0), np.full(40, penalty), np.where(Z[:, 0] > 0, 20.0, penalty)])
+        params = dict(n_estimators=30, max_depth=6, min_samples_leaf=1)
+        models = sm._fit_family("hurdle", params, Z, Y, 0, penalty)
+        pred = sm._predict_family("hurdle", params, models, Z, penalty)
+        np.testing.assert_allclose(pred[:, 0], 10.0)                    # p = 1, runtime 10
+        np.testing.assert_allclose(pred[:, 1], penalty)                 # p = 0 -> pure penalty
+        clf, reg = models["clf"], models["reg"][2]
+        p_solve = clf.predict_proba(Z)[2][:, list(clf.classes_[2]).index(1)]
+        np.testing.assert_allclose(pred[:, 2], p_solve * reg.predict(Z) + (1 - p_solve) * penalty)
+        assert (pred[Z[:, 0] > 0.5, 2] < pred[Z[:, 0] < -0.5, 2].min()).all()   # solvable region is predicted cheaper
+
+    def test_extra_trees_and_random_forest_are_different_models(self, syn):
+        scn, _ = syn
+        cands = {c.name: c for c in sm.get_extended_candidates(smoke=True)}
+        rf = sm.SolverSelector.fit(cands["rf_depth10_leaf4_t300"], scn.features, scn.cost, cutoff=CUTOFF)
+        et = sm.SolverSelector.fit(cands["et_depth14_leaf2_t300"], scn.features, scn.cost, cutoff=CUTOFF)
+        assert type(rf.models).__name__ == "RandomForestRegressor" and type(et.models).__name__ == "ExtraTreesRegressor"
+
+
+class TestExtendedProtocol:
+    def small(self):
+        keep = ("rf_depth6_leaf8", "rf_depth10_leaf4", "hgb_leaves8_leaf20", "et_depth14_leaf2_t300")
+        return [c for c in sm.get_extended_candidates(smoke=True) if c.name in keep]
+
+    def test_extended_development_never_reads_the_holdout(self, syn):
+        scn, _ = syn
+        sp = sm.make_split(scn.folds)
+        cands = self.small()
+        base = sm.run_extended_development(scn, sp, cands, seeds=(1, 2))
+        hold = sp.holdout_ids
+        rng = np.random.default_rng(1)
+        feats, cost, succ = scn.features.copy(), scn.cost.copy(), scn.success.copy()
+        feats.loc[hold] = rng.normal(size=(len(hold), feats.shape[1])) * 1e6
+        cost.loc[hold] = rng.uniform(0, 21000, size=(len(hold), cost.shape[1]))
+        succ.loc[hold] = ~succ.loc[hold]
+        poisoned = dataclasses.replace(scn, features=feats, cost=cost, success=succ)
+        again = sm.run_extended_development(poisoned, sp, cands, seeds=(1, 2))
+        pd.testing.assert_frame_equal(_stable(base.table), _stable(again.table))
+        assert base.chosen.name == again.chosen.name
+
+    def test_ranking_is_the_mean_over_seeds_and_deterministic_models_are_fitted_once(self, syn):
+        scn, _ = syn
+        sp = sm.make_split(scn.folds)
+        ext = sm.run_extended_development(scn, sp, self.small(), seeds=(7, 8, 9))
+        ps = ext.per_seed
+        assert set(ps["seed"]) == {7, 8, 9} and len(ps) == 3 * len(self.small())
+        for name, g in ps.groupby("candidate"):
+            row = ext.table.set_index("candidate").loc[name]
+            assert row["val_par10"] == pytest.approx(g["val_par10"].mean())
+            assert row["val_par10_min_over_seeds"] == g["val_par10"].min()
+        hgb = ps[ps["candidate"] == "hgb_leaves8_leaf20"]
+        assert hgb["reused"].tolist().count(True) == 2 and hgb["val_par10"].nunique() == 1
+        assert ext.ranking.iloc[0]["candidate"] == ext.chosen.name
+        assert ext.chosen.name == ext.table.sort_values(["val_par10", "order"]).iloc[0]["candidate"]
+
+    def test_the_chosen_decisions_belong_to_the_first_seed(self, syn):
+        scn, _ = syn
+        sp = sm.make_split(scn.folds)
+        ext = sm.run_extended_development(scn, sp, self.small(), seeds=(11, 12))
+        single = sm.run_development(scn, sp, [ext.chosen], 11)
+        a = ext.decisions_chosen.drop(columns=[c for c in ext.decisions_chosen.columns if "seconds" in c])
+        b = single.decisions.drop(columns=[c for c in single.decisions.columns if "seconds" in c]).reset_index(drop=True)
+        pd.testing.assert_frame_equal(a.reset_index(drop=True), b)
+
+    def test_extended_freeze_leaves_the_primary_frozen_file_alone(self, tmp_path, syn):
+        import json
+        scn, _ = syn
+        ctx = _ctx(tmp_path)
+        sp = sm.stage_split(ctx, scn)
+        dev = sm.stage_develop(ctx, scn, sp)
+        sm.stage_freeze(ctx, scn, sp, dev)
+        primary = ctx.path("frozen_selection.json")
+        before = primary.read_bytes()
+        ext = sm.stage_extended(ctx, scn, sp, None, 2)
+        assert primary.read_bytes() == before
+        fz = json.loads((ctx.out_dir / "extended" / "extended_frozen_selection.json").read_text())
+        assert fz["chosen"]["name"] == ext.chosen.name and fz["holdout_opened_for_this_selection"] is False
+        assert fz["primary_frozen_selection_sha256"] == sm.sha256_file(primary)
+        assert "SECOND LOOK" not in fz["status"] and "post-hoc" in fz["status"]
+        assert fz["seeds"] == [sm.SEED, sm.SEED + 1]
+
+    def test_posthoc_look_refuses_before_the_primary_holdout_exists(self, tmp_path, syn):
+        scn, _ = syn
+        ctx = _ctx(tmp_path)
+        sp = sm.make_split(scn.folds)
+        sm.stage_extended(ctx, scn, sp, None, 1)
+        with pytest.raises(sm.FreezeError, match="primary protocol"):
+            sm.stage_extended_holdout(ctx, scn, sp)
+
+    def test_posthoc_look_refuses_without_the_extended_frozen_file(self, tmp_path, syn):
+        scn, _ = syn
+        ctx = _ctx(tmp_path)
+        sp = sm.stage_split(ctx, scn)
+        dev = sm.stage_develop(ctx, scn, sp)
+        sm.stage_freeze(ctx, scn, sp, dev)
+        sm.stage_holdout(ctx, scn, sp)
+        with pytest.raises(sm.FreezeError, match="extended development search"):
+            sm.stage_extended_holdout(ctx, scn, sp)
+
+    def test_posthoc_look_is_labelled_and_compared_with_the_primary_result(self, tmp_path, syn):
+        import json
+        scn, _ = syn
+        ctx = _ctx(tmp_path)
+        sp = sm.stage_split(ctx, scn)
+        dev = sm.stage_develop(ctx, scn, sp)
+        sm.stage_freeze(ctx, scn, sp, dev)
+        hold = sm.stage_holdout(ctx, scn, sp)
+        sm.stage_extended(ctx, scn, sp, None, 1)
+        # force a configuration different from the primary one, so a new fold-10 number is produced
+        path = ctx.out_dir / "extended" / "extended_frozen_selection.json"
+        fz = json.loads(path.read_text())
+        other = next(c for c in sm.get_extended_candidates(smoke=True) if c.name != hold.metrics["chosen_config"]["name"]
+                     and c.family == "et")
+        fz["chosen"] = {"name": other.name, "family": other.family, "params": other.params, "order": other.order,
+                        "label": other.label()}
+        path.write_text(json.dumps(fz), encoding="utf-8")
+        primary_bytes = ctx.path("holdout_metrics.json").read_bytes()
+        post = sm.stage_extended_holdout(ctx, scn, sp)
+        m = json.loads((ctx.out_dir / "extended" / "posthoc_holdout_metrics.json").read_text())
+        assert m["label"] == sm.POSTHOC_LABEL and "not an untouched test" in m["label"]
+        assert m["chosen_config"]["name"] == other.name
+        v = m["vs_primary_selector"]
+        assert v["primary_selector"] == hold.metrics["chosen_config"]["name"]
+        assert v["primary_selector_mean_par10"] == pytest.approx(hold.metrics["policies"]["selector"]["mean_par10"])
+        assert v["difference_posthoc_minus_primary"] == pytest.approx(
+            m["policies"]["selector"]["mean_par10"] - v["primary_selector_mean_par10"])
+        p = v["paired"]
+        assert p["a_cheaper"] + p["a_costlier"] + p["tied"] == len(sp.holdout_ids)
+        assert post is not None and (ctx.out_dir / "extended" / "extended_selector_bundle.joblib").exists()
+        assert ctx.path("holdout_metrics.json").read_bytes() == primary_bytes        # primary headline untouched
+
+    def test_posthoc_look_reports_no_new_number_when_the_primary_model_wins(self, tmp_path, syn):
+        import json
+        scn, _ = syn
+        ctx = _ctx(tmp_path)
+        sp = sm.stage_split(ctx, scn)
+        dev = sm.stage_develop(ctx, scn, sp)
+        sm.stage_freeze(ctx, scn, sp, dev)
+        hold = sm.stage_holdout(ctx, scn, sp)
+        sm.stage_extended(ctx, scn, sp, None, 1)
+        path = ctx.out_dir / "extended" / "extended_frozen_selection.json"
+        fz = json.loads(path.read_text())
+        fz["chosen"] = dict(hold.metrics["chosen_config"], family=dev.chosen.family, order=dev.chosen.order)
+        path.write_text(json.dumps(fz), encoding="utf-8")
+        assert sm.stage_extended_holdout(ctx, scn, sp) is None
+        m = json.loads((ctx.out_dir / "extended" / "posthoc_holdout_metrics.json").read_text())
+        assert m["same_configuration_as_primary"] is True and "policies" not in m
+
+    def test_posthoc_look_rejects_a_selection_made_against_a_different_primary_freeze(self, tmp_path, syn):
+        import json
+        scn, _ = syn
+        ctx = _ctx(tmp_path)
+        sp = sm.stage_split(ctx, scn)
+        dev = sm.stage_develop(ctx, scn, sp)
+        sm.stage_freeze(ctx, scn, sp, dev)
+        sm.stage_holdout(ctx, scn, sp)
+        sm.stage_extended(ctx, scn, sp, None, 1)
+        path = ctx.out_dir / "extended" / "extended_frozen_selection.json"
+        fz = json.loads(path.read_text())
+        fz["primary_frozen_selection_sha256"] = "0" * 64
+        path.write_text(json.dumps(fz), encoding="utf-8")
+        with pytest.raises(sm.FreezeError, match="different primary"):
+            sm.stage_extended_holdout(ctx, scn, sp)
+
+
+class TestXGBoostOptIn:
+    def test_a_missing_package_gives_an_actionable_error(self, monkeypatch):
+        monkeypatch.setitem(sys.modules, "xgboost", None)        # makes `import xgboost` raise ImportError
+        with pytest.raises(RuntimeError, match="requirements-gpu.txt"):
+            sm.check_xgboost_device("cpu")
+
+    def test_cpu_training_roundtrip_stays_portable(self, tmp_path, syn):
+        pytest.importorskip("xgboost")
+        scn, _ = syn
+        cand = next(c for c in sm.get_extended_candidates(smoke=True, xgb_device="cpu") if c.family == "xgb")
+        sm.check_xgboost_device("cpu")
+        sel = sm.SolverSelector.fit(cand, scn.features, scn.cost, cutoff=CUTOFF, seed=2)
+        again = sm.SolverSelector.fit(cand, scn.features, scn.cost, cutoff=CUTOFF, seed=2)
+        pred = sel.predict_costs(scn.features)
+        assert (pred.to_numpy() >= 0).all() and (pred.to_numpy() <= scn.penalty + 1e-9).all()
+        pd.testing.assert_frame_equal(pred, again.predict_costs(scn.features))
+        sel.save(tmp_path / "x.joblib", {})
+        back = sm.SolverSelector.load(tmp_path / "x.joblib")
+        pd.testing.assert_frame_equal(pred, back.predict_costs(scn.features))
+        assert all(m.get_params()["device"] == "cpu" for m in back.models)       # inference never needs a GPU
+
+    def test_cuda_without_a_gpu_fails_loudly_instead_of_silently_running_on_the_cpu(self):
+        xgb = pytest.importorskip("xgboost")
+        import shutil
+        if shutil.which("nvidia-smi"):
+            pytest.skip("a GPU is present; this test covers the no-GPU case")
+        assert xgb.build_info().get("USE_CUDA") is not None
+        with pytest.raises(RuntimeError, match="trained on 'cpu'|could not train"):
+            sm.check_xgboost_device("cuda")
+        cand = next(c for c in sm.get_extended_candidates(smoke=True, xgb_device="cuda") if c.family == "xgb")
+        X = pd.DataFrame(np.random.default_rng(0).normal(size=(30, 3)), columns=list("abc"))
+        cost = pd.DataFrame(np.random.default_rng(1).uniform(0, 100, size=(30, 2)), columns=["s1", "s2"])
+        with pytest.raises(RuntimeError, match="XGBoost"):
+            sm.SolverSelector.fit(cand, X, cost, cutoff=100.0)
+
+
 class TestNotebookConsistency:
-    def test_notebook_embeds_the_current_module_byte_for_byte(self):
+    @staticmethod
+    def _notebook_cells():
         import json
         root = Path(__file__).resolve().parents[1]
         nb_path = root / "Algorithm_Selection_MAXSAT_Colab.ipynb"
         if not nb_path.exists():
             pytest.skip("notebook not built")
         nb = json.loads(nb_path.read_text(encoding="utf-8"))
-        cells = [("".join(c["source"])) for c in nb["cells"] if c["cell_type"] == "code"]
-        writer = next(c for c in cells if c.startswith("%%writefile solvermatch_work/src/solvermatch.py"))
-        embedded = writer.split("\n", 1)[1] + "\n"
-        assert embedded == (root / "solvermatch.py").read_text(encoding="utf-8")
+        return root, nb, ["".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code"]
+
+    def test_notebook_embeds_the_current_module_byte_for_byte(self):
+        """The section cells (%%writefile, then %%writefile -a) rebuild solvermatch.py exactly.
+
+        IPython writes each cell body followed by one newline; blank lines between sections live at the head of the next cell.
+        """
+        root, _, cells = self._notebook_cells()
+        first, append = "%%writefile solvermatch_work/src/solvermatch.py", "%%writefile -a solvermatch_work/src/solvermatch.py"
+        parts = []
+        for c in cells:
+            head, _, body = c.partition("\n")
+            if head in (first, append):
+                assert (head == first) == (not parts), "the file must be created by the first section cell only"
+                parts.append(body + "\n")
+        assert len(parts) >= 10, "the module is split into section cells"
+        assert "".join(parts) == (root / "solvermatch.py").read_text(encoding="utf-8")
+
+    def test_every_section_cell_ends_on_code_and_is_introduced_by_a_note(self):
+        _, nb, _ = self._notebook_cells()
+        cells = nb["cells"]
+        n = 0
+        for k, c in enumerate(cells):
+            src = "".join(c["source"])
+            if c["cell_type"] == "code" and src.startswith("%%writefile"):
+                n += 1
+                assert src.rstrip() == src and not src.endswith("\n"), "no trailing blank lines inside a section cell"
+                prev = cells[k - 1]
+                assert prev["cell_type"] == "markdown" and "Module part" in "".join(prev["source"])
+        assert n == 14
+
+    def test_the_notebook_hash_check_matches_the_module(self):
+        import hashlib
+        import re
+        root, _, cells = self._notebook_cells()
+        digest = re.search(r'EXPECTED_SOURCE_SHA256 = "([0-9a-f]{64})"', "\n".join(cells)).group(1)
+        text = (root / "solvermatch.py").read_text(encoding="utf-8").rstrip("\n") + "\n"
+        assert digest == hashlib.sha256(text.encode("utf-8")).hexdigest()
