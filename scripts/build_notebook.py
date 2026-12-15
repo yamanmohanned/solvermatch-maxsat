@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Deterministically build ``Algorithm_Selection_MAXSAT_Colab.ipynb`` from ``solvermatch.py``.
 
-The notebook is standalone: one cell writes the project module (byte-for-byte the repository's
-``solvermatch.py``) into ``solvermatch_work/src`` and the remaining cells import it, so notebook and CLI share
-one implementation. Markdown cells explain each step but contain no measured numbers; every result is printed
+The notebook is standalone: a short series of section cells (``%%writefile`` then ``%%writefile -a``) writes the
+project module (byte-for-byte the repository's ``solvermatch.py``) into ``solvermatch_work/src``, a hash check
+confirms it, and the remaining cells import it, so notebook and CLI share one implementation. Markdown cells explain each step but contain no measured numbers; every result is printed
 by a code cell from the run's own artifacts.
 
     python scripts/build_notebook.py              # writes the un-executed notebook
@@ -28,6 +28,88 @@ def module_source() -> str:
     return MODULE.read_text(encoding="utf-8").rstrip("\n") + "\n"
 
 
+WRITE_FIRST = "%%writefile solvermatch_work/src/solvermatch.py"
+WRITE_APPEND = "%%writefile -a solvermatch_work/src/solvermatch.py"
+
+# (title of the first banner of the group or None for the file head, short heading, one-paragraph note)
+SECTIONS = [
+    (None, "Module header and protocol constants",
+     "Pinned data revision and expected snapshot counts, the split and budget settings, the CPU cap and the seed. "
+     "Nothing is computed here; every other section reads these constants."),
+    ("Small utilities", "Utilities and a strict ARFF parser",
+     "Hashing, JSON writing, timers and a small dependency-free ARFF reader that takes column names from the file headers "
+     "and turns `?` into a missing value."),
+    ("Fetch: pinned", "Download, cache and hash-check the six files",
+     "Fetches only the six scenario files from the pinned commit, reuses the local cache and verifies every file's SHA-256 "
+     "(or accepts your own copy of the files if the hashes match)."),
+    ("Scenario object", "Scenario object and the audit",
+     "Joins features, runs, feature status, feature costs and folds on the instance id, converts every run to a penalised cost, "
+     "and runs the hard checks (unique keys, complete coverage, finite values, documented snapshot counts)."),
+    ("Split: fold 10", "Locked split and replay scoring",
+     "Fold 10 becomes the holdout and folds 1-9 three development partitions; the manifest is hashed. The scoring function replays "
+     "a recorded run under the 2,100 s budget, charges the learned policy its feature cost and keeps all-failure instances."),
+    ("Candidate configurations", "Candidates, input validation and model families",
+     "The four protocol candidates (two Random Forests, two histogram gradient boosting settings), the opt-in extended candidates, "
+     "inference-time feature validation, and the model families themselves (fit on imputed features, predict a penalised cost per solver)."),
+    ("The selector", "The selector: imputer, regressors, decision rule, SBS fallback",
+     "Trains and applies a pipeline on one training partition only (the imputer, the single best solver and the regressors all see just "
+     "those rows), recommends the lowest predicted cost, and falls back to the SBS when the features are unusable."),
+    ("Development: three", "Development: out-of-fold search on folds 1-9",
+     "Fits each candidate on two partitions and replays the third, then ranks by pooled out-of-fold, feature-cost-aware PAR10; "
+     "writes the frozen-selection file."),
+    ("Final holdout", "Final holdout: refit once, replay once",
+     "Refuses to run without the frozen-selection file, refits the frozen candidate on folds 1-9, replays fold 10 once and "
+     "computes the paired comparison, bootstrap interval and failure analysis."),
+    ("Extended search (OPT-IN)", "Extended search (opt-in): functions",
+     "More candidates, ranked on folds 1-9 only and averaged over several seeds, with its own frozen file and a clearly labelled "
+     "post-hoc second look at fold 10. The primary protocol never calls these functions."),
+    ("Demo: recommendation", "Demo, exploration and the inference check",
+     "A recommendation that reads only the feature file, a separate reveal of the recorded outcome, development-only exploration, "
+     "and the reload-reproduce-time check of the saved bundle."),
+    ("Figures", "Figures",
+     "Matplotlib Figure API (no global state) writing the report's PNG charts from the run's own results."),
+    ("Pipeline stages", "Pipeline stages shared by the notebook and the command line",
+     "One function per step; the command line and this notebook call exactly these, so there is one implementation of the protocol."),
+    ("Extended search stages", "Extended-search stages and the command line",
+     "The opt-in extended-search stages and the `argparse` command line (`run`, `audit`, `extend`, `recommend`, `reveal`)."),
+]
+
+
+assert len(SECTIONS) == 14, "the notebook text says 'fourteen cells'; update it together with SECTIONS"
+
+
+def split_module(src: str) -> list[tuple[str, str, str, str]]:
+    """Cut ``src`` at its banner comments into the notebook sections.
+
+    Returns ``(heading, note, prefix, body)``; the cell source is ``prefix + body`` and ``%%writefile`` adds one
+    trailing newline, so the concatenation of all cells equals ``src`` exactly. Blank lines between sections travel
+    in ``prefix`` (the head of the next cell) so every body ends on a code line.
+    """
+    lines = src.split("\n")
+    banner = {}
+    for i in range(1, len(lines) - 1):
+        if lines[i - 1].startswith("# ----") and lines[i].startswith("# ") and not lines[i].startswith("# ----") \
+                and lines[i + 1].startswith("# ----"):
+            banner[lines[i][2:]] = i - 1
+    starts = [0]
+    for key, _, _ in SECTIONS[1:]:
+        hits = [v for t, v in banner.items() if t.startswith(key)]
+        if len(hits) != 1:
+            raise ValueError(f"section banner {key!r} matched {len(hits)} times in solvermatch.py")
+        starts.append(hits[0])
+    if starts != sorted(set(starts)):
+        raise ValueError("section banners are out of order")
+    ends = starts[1:] + [len(lines) - 1]
+    pieces, prefix = [], ""
+    for (key, heading, note), a, b in zip(SECTIONS, starts, ends):
+        text = "\n".join(lines[a:b])
+        body = text.rstrip("\n")
+        pieces.append((heading, note, prefix, body))
+        prefix = text[len(body):]
+    assert "".join(pre + body + "\n" for _, _, pre, body in pieces) == src, "section cells do not rebuild the module"
+    return pieces
+
+
 def cells() -> list:
     src = module_source()
     digest = hashlib.sha256(src.encode("utf-8")).hexdigest()
@@ -44,7 +126,7 @@ features, recommends the solver with the lowest predicted cost, and **replays th
 that choice would have saved time on instances the model never saw. No MaxSAT solver is executed.
 
 **How to run.** *Runtime → Run all.* Use the standard CPU runtime (**Runtime → Change runtime type → Hardware accelerator: None**);
-no GPU/TPU, login, Drive mount or path editing is needed. Everything is written under `solvermatch_work/` in the runtime's
+the main workflow needs no GPU/TPU, login, Drive mount or path editing (step 10 has an *optional* XGBoost experiment that can use a GPU runtime). Everything is written under `solvermatch_work/` in the runtime's
 working directory. Expect roughly one to two minutes including the small download (about 0.9 MB).
 
 **Sources.** Dataset: [ASlib MAXSAT12-PMS at a pinned commit](https://github.com/coseal/aslib_data/tree/551b22beef8df17de59286b4822ef720e0aa4d6f/MAXSAT12-PMS) ·
@@ -62,8 +144,8 @@ on folds 1-9 and evaluated once on fold 10. Results are labelled *development*, 
 (numpy, pandas, scikit-learn, matplotlib, PyYAML). `SMOKE = False` runs the intended full protocol; set it to `True` only for a
 quick plumbing check with a tiny model budget (its numbers must not be reported).
 
-*How to read the output:* the next cell writes the project module and prints its SHA-256, then the setup cell prints library
-versions, the seed (42), the CPU cap (at most two workers/threads) and the output folders.
+*How to read the output:* the fourteen cells after this one write the project module in sections (explained next) and the cell
+after them checks its SHA-256 and prints the library versions, the seed (42), the CPU cap (at most two workers/threads) and the output folders.
 
 **Library versions matter a little.** Colab's preinstalled scikit-learn/pandas may be older or newer than the versions used for the
 numbers recorded in the repository's README (`requirements-lock.txt`). The code runs on both lines, but histogram gradient boosting
@@ -88,11 +170,22 @@ pd.set_option("display.width", 220)
 pd.set_option("display.max_columns", 40)
 pd.set_option("display.max_colwidth", 100)
 pd.set_option("display.float_format", "{:,.2f}".format)"""))
-    c.append(code("%%writefile solvermatch_work/src/solvermatch.py\n" + src.rstrip("\n")))
+    c.append(md("""### 1b. Write the project module, section by section
+
+The project is one Python module, `solvermatch.py`, shared by this notebook, the command line and the tests. The fourteen code cells
+below write it into `solvermatch_work/src/` **in order** (the first cell creates the file, each later one appends its section), each
+introduced by a short note. You do not need to read them to run the notebook; they are here so you can inspect any part of the
+implementation. Use *Run all*. If you ever re-run a single middle cell, re-run from the first module cell afterwards (a repeated
+append would duplicate a section); the hash check after the last section stops the notebook if the file is not exactly the intended source."""))
+    for k, (heading, note, prefix, body) in enumerate(split_module(src)):
+        c.append(md(f"**Module part {k + 1} of {len(SECTIONS)}: {heading}.** {note}"))
+        c.append(code((WRITE_FIRST if k == 0 else WRITE_APPEND) + "\n" + prefix + body))
+    c.append(md("""**Check the written module and import it.** The cell below recomputes the SHA-256 of the file assembled from the sections and
+compares it with the digest recorded when this notebook was built; it then imports the module and creates the run context."""))
     c.append(code("""sys.path.insert(0, str(SRC_DIR.resolve()))
 import solvermatch as sm
 
-# The cell above wrote the project's single canonical module. Confirm it is exactly the intended source.
+# The cells above wrote the project's single canonical module. Confirm it is exactly the intended source.
 written = (SRC_DIR / "solvermatch.py").read_text(encoding="utf-8").rstrip("\\n") + "\\n"
 EXPECTED_SOURCE_SHA256 = "__DIGEST__"
 assert hashlib.sha256(written.encode("utf-8")).hexdigest() == EXPECTED_SOURCE_SHA256, "module source differs from the build"
@@ -355,7 +448,65 @@ costs on easy instances, so the ranking among near-ties is weak evidence. What m
 failures; a slow-but-successful pick on an instance that every solver finishes quickly costs seconds, while a pick that times out costs 21,000."""))
 
     # 10 ------------------------------------------------------------------------------------------------------
-    c.append(md("""## 10. Export artifacts, timings and limitations
+    c.append(md("""## 10. Optional: a wider development-only search, and an opt-in XGBoost / GPU experiment
+
+*Purpose:* steps 5-7 compare only four settings. This optional step adds more candidates - Extra Trees, a larger forest that sees
+half of the features per split, slower-learning boosting, the average of a forest and boosting, and a *hurdle* model that predicts the
+probability of solving and the runtime-if-solved separately - ranks all of them on **folds 1-9 only** by the *mean over three seeds*
+of the out-of-fold feature-cost-aware PAR10, and writes its own frozen file under `outputs/extended/`. It never overwrites the
+primary frozen file or the primary result.
+
+*Labelling:* fold 10 was already scored once in step 7, so anything chosen here is a **post-hoc** selection and the step-7 result
+stays the headline. Setting `POSTHOC_HOLDOUT = True` takes **one** labelled second look at fold 10 and compares it with the primary
+selector on the same instances; it is a second look, not an untouched test. With around ten candidates the best development score is
+optimistically biased (a winner's curse), so judge a difference against the spread across seeds, not against zero.
+
+*GPU:* the models are small (a few hundred rows, 37 features, six solvers) and scikit-learn's forests and boosting run on the CPU only,
+so a GPU runtime changes nothing for them. `XGB_DEVICE = "cuda"` adds two XGBoost candidates that train on the GPU (Runtime -> Change
+runtime type -> a GPU); `"cpu"` adds the same candidates on the CPU; `None` (default) skips XGBoost. If you ask for `"cuda"` without a GPU the
+notebook stops with a clear message instead of silently training on the CPU. Bundles are saved for CPU inference either way. Whether the
+GPU is faster is not assumed: the run prints the measured fit time of every candidate, and the README records what was measured.
+
+*How to read the output:* the table ranks every candidate (lower PAR10 is better) with its minimum and maximum across the seeds; the
+lines below it compare the best extended candidate with the best of the four protocol candidates *under the same three-seed average*."""))
+    c.append(code("""RUN_EXTENDED_SEARCH = True    # optional step; about a minute on a CPU runtime
+XGB_DEVICE = None             # None = scikit-learn candidates only | "cpu" or "cuda" = also try the opt-in XGBoost candidates
+POSTHOC_HOLDOUT = False       # True = take ONE clearly labelled post-hoc second look at fold 10 (not an untouched test)
+
+if RUN_EXTENDED_SEARCH:
+    if XGB_DEVICE is not None:
+        print("accelerator report:", sm.gpu_info())
+    ext_ctx = sm.RunContext(out_dir=ctx.out_dir, cache_dir=ctx.cache_dir, smoke=SMOKE,
+                            command="notebook: extended search (step 10)")
+    extended = sm.run_extended(ext_ctx, xgb_device=XGB_DEVICE, posthoc_holdout=POSTHOC_HOLDOUT)
+    ext = extended["extended"]
+    print()
+    print("DEVELOPMENT (extended search, folds 1-9, mean over seeds %s):" % list(ext.seeds))
+    display(ext.ranking[["rank", "candidate", "val_par10", "val_par10_min_over_seeds", "val_par10_max_over_seeds",
+                         "val_par10_std_over_seeds", "val_solved_mean", "val_relative_reduction_vs_sbs_pct", "train_par10",
+                         "gap_val_minus_train", "fit_seconds_mean_per_fit"]])
+    t = ext.table.set_index("candidate")
+    prim = t[t["order"] < 4]["val_par10"]
+    best_p, best_e = prim.idxmin(), ext.chosen.name
+    print(f"chosen on folds 1-9: {best_e} ({t.loc[best_e, 'val_par10']:,.2f}; seeds {t.loc[best_e, 'val_par10_min_over_seeds']:,.2f}"
+          f"-{t.loc[best_e, 'val_par10_max_over_seeds']:,.2f}) | best of the four protocol candidates under the same averaging: "
+          f"{best_p} ({prim.min():,.2f}) | difference {t.loc[best_e, 'val_par10'] - prim.min():+,.2f} PAR10 over {len(t)} candidates")
+    if POSTHOC_HOLDOUT:
+        pm = json.loads((ctx.out_dir / "extended" / "posthoc_holdout_metrics.json").read_text())
+        print()
+        print(pm["label"])
+        if pm.get("same_configuration_as_primary"):
+            print(pm["note"])
+        else:
+            v = pm["vs_primary_selector"]
+            print(f"post-hoc fold-10 PAR10 {pm['policies']['selector']['mean_par10']:,.2f} vs primary frozen selector "
+                  f"{v['primary_selector_mean_par10']:,.2f} ({v['difference_posthoc_minus_primary']:+,.2f}); paired: "
+                  f"{v['paired']['a_cheaper']} cheaper / {v['paired']['a_costlier']} costlier / {v['paired']['tied']} tied of {v['paired']['n']}; "
+                  f"bootstrap interval of the difference {[round(x, 2) for x in v['bootstrap']['mean_diff_ci']]}")
+else:
+    print("skipped (RUN_EXTENDED_SEARCH = False)")"""))
+
+    c.append(md("""## 11. Export artifacts, timings and limitations
 
 *Purpose:* write all report figures, the run metadata (library versions, seed, data revision, wall-clock per stage) and a zip of
 everything under `outputs/`. In Colab the last cell also offers the zip as a browser download (no login required)."""))
@@ -386,6 +537,10 @@ if DOWNLOAD_ZIP:
 * **Library-version sensitivity.** The four candidates are close, so a different scikit-learn/pandas version can reorder them,
   change the frozen model and move the holdout numbers (measured in `outputs/sensitivity.json`: the forests reproduce, boosting does not).
 * **Timeouts are censored.** The 21,000 penalty is an evaluation convention; predicted costs are expected PAR10 values, not runtimes.
+* **Post-hoc selections are not a fresh test.** Step 10 picks among more candidates after fold 10 was already scored once; its development
+  ranking is evidence for the choice, any fold-10 number it prints is a second look, and the step-7 result remains the headline.
+* **A GPU is not part of the method.** The protocol's models are CPU-only scikit-learn; the optional XGBoost candidates are the only
+  place a GPU can be used, and no accuracy benefit from it is assumed.
 * **Scope.** This semester project covers MAXSAT. Codeforces-style optimisation is future work that needs its own contest data,
   features, strategies and retraining; a model trained on MAXSAT features cannot read contest inputs.
 
